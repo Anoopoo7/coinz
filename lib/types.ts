@@ -50,6 +50,7 @@ export interface Transaction {
   cardId?: string;
   isCardPayment?: boolean;
   emiId?: string;
+  isEmiInstallment?: boolean;
   note?: string;
   createdAt: string;
 }
@@ -75,6 +76,7 @@ export interface EmiPlan {
   totalMonths: number;
   paidMonths: number;
   startDate: string; // YYYY-MM-DD
+  sourceTransactionId?: string;
   createdAt: string;
 }
 

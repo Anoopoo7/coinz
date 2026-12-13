@@ -301,6 +301,7 @@ export function useCoinzStore() {
         date: getTodayKey(),
         emiId: emi.id,
         cardId: emi.cardId,
+        isEmiInstallment: true,
         createdAt: new Date().toISOString(),
       };
       void persist({
@@ -320,6 +321,36 @@ export function useCoinzStore() {
       void persist({
         ...data,
         emis: (data.emis ?? []).filter((e) => e.id !== id),
+      });
+    },
+    [data, persist]
+  );
+
+  const convertTxToEmi = useCallback(
+    (
+      tx: Transaction,
+      params: { totalMonths: number; monthlyAmount: number }
+    ) => {
+      if (!data || params.totalMonths <= 0 || params.monthlyAmount <= 0) return;
+      const emiId = `emi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const newEmi: EmiPlan = {
+        id: emiId,
+        title: tx.title,
+        cardId: tx.cardId,
+        totalAmount: params.monthlyAmount * params.totalMonths,
+        monthlyAmount: params.monthlyAmount,
+        totalMonths: params.totalMonths,
+        paidMonths: 0,
+        startDate: tx.date,
+        sourceTransactionId: tx.id,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        emis: [newEmi, ...(data.emis ?? [])],
+        transactions: data.transactions.map((item) =>
+          item.id === tx.id ? { ...item, emiId } : item
+        ),
       });
     },
     [data, persist]
@@ -381,6 +412,7 @@ export function useCoinzStore() {
     updateEmi,
     payNextEmi,
     deleteEmi,
+    convertTxToEmi,
     setCurrency,
     importJsonData,
     clearAllData,

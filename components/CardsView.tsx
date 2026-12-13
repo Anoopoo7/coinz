@@ -5,6 +5,7 @@ import {
   computeCardStats,
   computeEmiStats,
   formatMoney,
+  getTodayKey,
 } from "@/lib/calculations";
 import type {
   CreditCard,
@@ -21,6 +22,10 @@ interface CardsViewProps {
   onPayCardBill: (card: CreditCard, amount: number) => void;
   onLogCardSpend: (cardId: string) => void;
   onPayNextEmi: (emi: EmiPlan) => void;
+  onConvertTxToEmi: (
+    tx: Transaction,
+    params: { totalMonths: number; monthlyAmount: number }
+  ) => void;
 }
 
 export function CardsView({
@@ -31,17 +36,22 @@ export function CardsView({
   onPayCardBill,
   onLogCardSpend,
   onPayNextEmi,
+  onConvertTxToEmi,
 }: CardsViewProps) {
   const [section, setSection] = useState<"cards" | "emis">("cards");
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const [convertingTx, setConvertingTx] = useState<Transaction | null>(null);
+  const [emiMonths, setEmiMonths] = useState("6");
+  const [emiMonthly, setEmiMonthly] = useState("");
 
   const { cardStats, sharedPools, totalLimit, totalUsed } = computeCardStats(
     cards,
-    transactions
+    transactions,
+    getTodayKey()
   );
-  const emiStats = computeEmiStats(emis);
+  const emiStats = computeEmiStats(emis, transactions);
 
   const totalUtil = totalLimit > 0 ? Math.round((totalUsed / totalLimit) * 100) : 0;
   const activeMonthlyEmi = emiStats
@@ -153,6 +163,7 @@ export function CardsView({
                   utilizationPercent,
                   effectiveLimit,
                   sharedPoolUsed,
+                  billStatus,
                   transactions: cardTxs,
                 }) => {
                   const isPaying = payingCardId === card.id;
@@ -181,9 +192,24 @@ export function CardsView({
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#6B7280] mt-0.5">
-                            Bill day {card.billingDay} · Due day {card.dueDay}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                                billStatus.state === "all_paid"
+                                  ? "bg-[#ECFDF5] text-[#0D9488]"
+                                  : billStatus.state === "upcoming_bill"
+                                  ? "bg-[#F3F4F6] text-[#374151]"
+                                  : billStatus.state === "overdue"
+                                  ? "bg-[#FFF1F2] text-[#E11D48]"
+                                  : "bg-[#FEF3C7] text-[#92400E]"
+                              }`}
+                            >
+                              {billStatus.badgeText}
+                            </span>
+                            <span className="text-[11px] text-[#6B7280] tabular-nums">
+                              {billStatus.subText}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -299,40 +325,177 @@ export function CardsView({
                       </div>
 
                       {isExpanded && (
-                        <div className="pt-1 space-y-1.5">
+                        <div className="pt-1 space-y-2">
                           {cardTxs.length === 0 ? (
                             <p className="text-xs text-[#9CA3AF]">
                               No incoming payments or outgoing spends yet.
                             </p>
                           ) : (
-                            cardTxs.slice(0, 12).map((tx) => (
-                              <div
-                                key={tx.id}
-                                className="flex items-center justify-between text-xs py-1.5 border-b border-[#F6F6F3] last:border-0"
-                              >
-                                <div className="min-w-0 pr-2">
-                                  <p className="text-[#111214] font-medium truncate">
-                                    {tx.title}
-                                  </p>
-                                  <p className="text-[11px] text-[#9CA3AF]">
-                                    {tx.isCardPayment
-                                      ? "Incoming payment"
-                                      : "Outgoing spend"}{" "}
-                                    · {tx.date}
-                                  </p>
-                                </div>
-                                <span
-                                  className={`font-semibold tabular-nums shrink-0 ${
-                                    tx.isCardPayment
-                                      ? "text-[#0D9488]"
-                                      : "text-[#E11D48]"
-                                  }`}
+                            cardTxs.slice(0, 12).map((tx) => {
+                              const canConvert =
+                                !tx.isCardPayment &&
+                                !tx.emiId &&
+                                !tx.isEmiInstallment;
+                              const isConvertingThis = convertingTx?.id === tx.id;
+
+                              return (
+                                <div
+                                  key={tx.id}
+                                  className="py-1.5 border-b border-[#F6F6F3] last:border-0 space-y-2"
                                 >
-                                  {tx.isCardPayment ? "+" : "-"}
-                                  {formatMoney(tx.amount, currency)}
-                                </span>
-                              </div>
-                            ))
+                                  <div className="flex items-center justify-between text-xs gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <p className="text-[#111214] font-medium truncate">
+                                          {tx.title}
+                                        </p>
+                                        {tx.emiId && (
+                                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563] shrink-0">
+                                            EMI
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-[11px] text-[#9CA3AF]">
+                                        {tx.isCardPayment
+                                          ? "Incoming payment"
+                                          : tx.isEmiInstallment
+                                          ? "EMI installment"
+                                          : "Outgoing spend"}{" "}
+                                        · {tx.date}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      {canConvert && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (isConvertingThis) {
+                                              setConvertingTx(null);
+                                            } else {
+                                              const defaultM = 6;
+                                              setConvertingTx(tx);
+                                              setEmiMonths(String(defaultM));
+                                              setEmiMonthly(
+                                                String(
+                                                  Math.round(
+                                                    (tx.amount / defaultM) * 100
+                                                  ) / 100
+                                                )
+                                              );
+                                            }
+                                          }}
+                                          className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#F6F6F3] text-[#111214]"
+                                        >
+                                          {isConvertingThis ? "Cancel" : "To EMI"}
+                                        </button>
+                                      )}
+                                      <span
+                                        className={`font-semibold tabular-nums ${
+                                          tx.isCardPayment
+                                            ? "text-[#0D9488]"
+                                            : "text-[#E11D48]"
+                                        }`}
+                                      >
+                                        {tx.isCardPayment ? "+" : "-"}
+                                        {formatMoney(tx.amount, currency)}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {isConvertingThis && (
+                                    <form
+                                      onSubmit={(e) => {
+                                        e.preventDefault();
+                                        const m = parseInt(emiMonths, 10);
+                                        const amt = parseFloat(emiMonthly);
+                                        if (
+                                          !Number.isFinite(m) ||
+                                          m <= 0 ||
+                                          !Number.isFinite(amt) ||
+                                          amt <= 0
+                                        ) {
+                                          return;
+                                        }
+                                        onConvertTxToEmi(tx, {
+                                          totalMonths: m,
+                                          monthlyAmount: amt,
+                                        });
+                                        setConvertingTx(null);
+                                      }}
+                                      className="bg-[#F6F6F3] rounded-xl p-2.5 space-y-2"
+                                    >
+                                      <div className="flex items-center gap-1 flex-wrap">
+                                        {[3, 6, 9, 12, 18, 24].map((m) => (
+                                          <button
+                                            key={m}
+                                            type="button"
+                                            onClick={() => {
+                                              setEmiMonths(String(m));
+                                              setEmiMonthly(
+                                                String(
+                                                  Math.round(
+                                                    (tx.amount / m) * 100
+                                                  ) / 100
+                                                )
+                                              );
+                                            }}
+                                            className={`px-2 py-1 rounded-lg text-[11px] font-semibold ${
+                                              emiMonths === String(m)
+                                                ? "bg-[#111214] text-white"
+                                                : "bg-white text-[#4B5563]"
+                                            }`}
+                                          >
+                                            {m}m
+                                          </button>
+                                        ))}
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          required
+                                          placeholder="Months"
+                                          value={emiMonths}
+                                          onChange={(e) => {
+                                            setEmiMonths(e.target.value);
+                                            const m = parseInt(e.target.value, 10);
+                                            if (m > 0) {
+                                              setEmiMonthly(
+                                                String(
+                                                  Math.round(
+                                                    (tx.amount / m) * 100
+                                                  ) / 100
+                                                )
+                                              );
+                                            }
+                                          }}
+                                          className="rounded-lg border border-[#E5E5E0] bg-white px-2.5 py-1.5 text-xs tabular-nums outline-none"
+                                        />
+                                        <input
+                                          type="number"
+                                          inputMode="decimal"
+                                          step="any"
+                                          min="1"
+                                          required
+                                          placeholder="Monthly EMI"
+                                          value={emiMonthly}
+                                          onChange={(e) =>
+                                            setEmiMonthly(e.target.value)
+                                          }
+                                          className="rounded-lg border border-[#E5E5E0] bg-white px-2.5 py-1.5 text-xs tabular-nums outline-none"
+                                        />
+                                      </div>
+                                      <button
+                                        type="submit"
+                                        className="w-full py-2 rounded-lg bg-[#111214] text-white text-xs font-semibold"
+                                      >
+                                        Convert to {emiMonths}m EMI
+                                      </button>
+                                    </form>
+                                  )}
+                                </div>
+                              );
+                            })
                           )}
                         </div>
                       )}
@@ -378,6 +541,7 @@ export function CardsView({
                   remainingAmount,
                   progressPercent,
                   isCompleted,
+                  lastPaidDate,
                 }) => {
                   const linkedCard = emi.cardId
                     ? cardNameMap.get(emi.cardId)
@@ -433,6 +597,7 @@ export function CardsView({
                         <p className="mt-1.5 text-[11px] text-[#6B7280] tabular-nums">
                           {remainingMonths} months left (
                           {formatMoney(remainingAmount, currency)})
+                          {lastPaidDate ? ` · Last paid ${lastPaidDate}` : ""}
                         </p>
                       </div>
                     </div>

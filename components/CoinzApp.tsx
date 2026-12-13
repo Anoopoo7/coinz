@@ -34,6 +34,7 @@ export function CoinzApp() {
     updateEmi,
     payNextEmi,
     deleteEmi,
+    convertTxToEmi,
     setCurrency,
     importJsonData,
     clearAllData,
@@ -176,6 +177,7 @@ export function CoinzApp() {
                 onPayCardBill={payCardBill}
                 onLogCardSpend={(cardId) => openQuickAdd({ cardId })}
                 onPayNextEmi={payNextEmi}
+                onConvertTxToEmi={convertTxToEmi}
               />
             )}
             {tab === "budgets" && (

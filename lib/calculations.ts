@@ -326,6 +326,12 @@ export function computeBudgetStatuses(
   });
 }
 
+export interface CardBillStatus {
+  state: "all_paid" | "due_soon" | "overdue" | "upcoming_bill";
+  badgeText: string;
+  subText: string;
+}
+
 export interface CardStats {
   card: CreditCard;
   used: number;
@@ -333,7 +339,109 @@ export interface CardStats {
   utilizationPercent: number;
   effectiveLimit: number;
   sharedPoolUsed?: number;
+  lastPaidDate: string | null;
+  billStatus: CardBillStatus;
   transactions: Transaction[];
+}
+
+function clampedDate(year: number, monthIndex: number, day: number): Date {
+  const normalized = new Date(year, monthIndex, 1);
+  const maxDay = new Date(
+    normalized.getFullYear(),
+    normalized.getMonth() + 1,
+    0
+  ).getDate();
+  return new Date(
+    normalized.getFullYear(),
+    normalized.getMonth(),
+    Math.min(day, maxDay)
+  );
+}
+
+function toIsoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function formatShortDate(d: Date): string {
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function diffDays(from: Date, to: Date): number {
+  const msPerDay = 86_400_000;
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
+  const b = new Date(to.getFullYear(), to.getMonth(), to.getDate()).getTime();
+  return Math.round((b - a) / msPerDay);
+}
+
+function computeCardBillStatus(
+  card: CreditCard,
+  used: number,
+  cardTxs: Transaction[],
+  todayKey: string
+): CardBillStatus {
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const today = new Date(y, (m || 1) - 1, d || 1);
+
+  const thisMonthBill = clampedDate(today.getFullYear(), today.getMonth(), card.billingDay);
+  const lastBillDate =
+    today >= thisMonthBill
+      ? thisMonthBill
+      : clampedDate(today.getFullYear(), today.getMonth() - 1, card.billingDay);
+  const nextBillDate =
+    today >= thisMonthBill
+      ? clampedDate(today.getFullYear(), today.getMonth() + 1, card.billingDay)
+      : thisMonthBill;
+
+  const dueDate =
+    card.dueDay > card.billingDay
+      ? clampedDate(lastBillDate.getFullYear(), lastBillDate.getMonth(), card.dueDay)
+      : clampedDate(lastBillDate.getFullYear(), lastBillDate.getMonth() + 1, card.dueDay);
+
+  const lastBillKey = toIsoDate(lastBillDate);
+  const paidSinceLastBill = cardTxs.some(
+    (t) => t.isCardPayment && t.date >= lastBillKey
+  );
+  const isBillPaid = used <= 0 || paidSinceLastBill;
+
+  const daysUntilDue = diffDays(today, dueDate);
+  const daysUntilNextBill = diffDays(today, nextBillDate);
+
+  // Payment window: between bill generation date and due date
+  if (today >= lastBillDate && today <= dueDate) {
+    if (isBillPaid) {
+      return {
+        state: "all_paid",
+        badgeText: "All paid",
+        subText: `Next bill ${formatShortDate(nextBillDate)} (${daysUntilNextBill}d)`,
+      };
+    }
+
+    if (daysUntilDue === 0) {
+      return {
+        state: "due_soon",
+        badgeText: "Due today",
+        subText: `Next bill ${formatShortDate(nextBillDate)}`,
+      };
+    }
+
+    return {
+      state: "due_soon",
+      badgeText: `${daysUntilDue} ${daysUntilDue === 1 ? "day" : "days"} to pay`,
+      subText: `Due ${formatShortDate(dueDate)}`,
+    };
+  }
+
+  // Waiting for next bill to generate
+  return {
+    state: "upcoming_bill",
+    badgeText:
+      daysUntilNextBill === 0
+        ? "Bill today"
+        : `Bill in ${daysUntilNextBill} ${daysUntilNextBill === 1 ? "day" : "days"}`,
+    subText: `Next bill ${formatShortDate(nextBillDate)} · Due day ${card.dueDay}`,
+  };
 }
 
 export interface SharedLimitPool {
@@ -347,7 +455,8 @@ export interface SharedLimitPool {
 
 export function computeCardStats(
   cards: CreditCard[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  todayKey: string = getTodayKey()
 ): { cardStats: CardStats[]; sharedPools: SharedLimitPool[]; totalLimit: number; totalUsed: number } {
   const baseStats = cards.map((card) => {
     const cardTxs = transactions
@@ -355,7 +464,7 @@ export function computeCardStats(
       .sort((a, b) => b.date.localeCompare(a.date));
 
     const charges = cardTxs
-      .filter((t) => t.type === "expense" && !t.isCardPayment)
+      .filter((t) => t.type === "expense" && !t.isCardPayment && !t.isEmiInstallment)
       .reduce((acc, t) => acc + t.amount, 0);
 
     const payments = cardTxs
@@ -409,6 +518,9 @@ export function computeCardStats(
       effectiveLimit > 0
         ? Math.round(((pool ? pool.used : used) / effectiveLimit) * 100)
         : 0;
+    const lastPaidDate =
+      cardTxs.find((t) => t.isCardPayment)?.date ?? null;
+    const billStatus = computeCardBillStatus(card, used, cardTxs, todayKey);
 
     return {
       card,
@@ -417,6 +529,8 @@ export function computeCardStats(
       utilizationPercent,
       effectiveLimit,
       sharedPoolUsed: pool?.used,
+      lastPaidDate,
+      billStatus,
       transactions: cardTxs,
     };
   });
@@ -439,9 +553,13 @@ export interface EmiStats {
   remainingAmount: number;
   progressPercent: number;
   isCompleted: boolean;
+  lastPaidDate: string | null;
 }
 
-export function computeEmiStats(emis: EmiPlan[]): EmiStats[] {
+export function computeEmiStats(
+  emis: EmiPlan[],
+  transactions: Transaction[] = []
+): EmiStats[] {
   return emis.map((emi) => {
     const remainingMonths = Math.max(0, emi.totalMonths - emi.paidMonths);
     const paidAmount = emi.paidMonths * emi.monthlyAmount;
@@ -450,6 +568,10 @@ export function computeEmiStats(emis: EmiPlan[]): EmiStats[] {
       emi.totalMonths > 0
         ? Math.min(100, Math.round((emi.paidMonths / emi.totalMonths) * 100))
         : 0;
+    const lastPaidDate =
+      transactions
+        .filter((t) => t.emiId === emi.id && t.isEmiInstallment)
+        .sort((a, b) => b.date.localeCompare(a.date))[0]?.date ?? null;
 
     return {
       emi,
@@ -458,6 +580,7 @@ export function computeEmiStats(emis: EmiPlan[]): EmiStats[] {
       remainingAmount,
       progressPercent,
       isCompleted: remainingMonths === 0,
+      lastPaidDate,
     };
   });
 }
