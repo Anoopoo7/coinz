@@ -24,6 +24,7 @@ export async function readCoinzData(): Promise<CoinzData> {
     if (validateCoinzData(parsed)) {
       return {
         ...parsed,
+        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
         cards: Array.isArray(parsed.cards) ? parsed.cards : [],
         emis: Array.isArray(parsed.emis) ? parsed.emis : [],
       };
@@ -46,6 +47,7 @@ export async function writeCoinzData(data: CoinzData): Promise<CoinzData> {
     transactions: data.transactions ?? [],
     trips: data.trips ?? [],
     budgets: data.budgets ?? [],
+    accounts: data.accounts ?? [],
     cards: data.cards ?? [],
     emis: data.emis ?? [],
   };

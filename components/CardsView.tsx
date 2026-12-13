@@ -8,6 +8,7 @@ import {
   getTodayKey,
 } from "@/lib/calculations";
 import type {
+  BankAccount,
   CreditCard,
   CurrencyCode,
   EmiPlan,
@@ -15,13 +16,14 @@ import type {
 } from "@/lib/types";
 
 interface CardsViewProps {
+  accounts: BankAccount[];
   cards: CreditCard[];
   emis: EmiPlan[];
   transactions: Transaction[];
   currency: CurrencyCode;
-  onPayCardBill: (card: CreditCard, amount: number) => void;
+  onPayCardBill: (card: CreditCard, amount: number, accountId?: string) => void;
+  onGenerateCardBill: (cardId: string, amount: number) => void;
   onLogCardSpend: (cardId: string) => void;
-  onPayNextEmi: (emi: EmiPlan) => void;
   onConvertTxToEmi: (
     tx: Transaction,
     params: { totalMonths: number; monthlyAmount: number }
@@ -29,18 +31,22 @@ interface CardsViewProps {
 }
 
 export function CardsView({
+  accounts,
   cards,
   emis,
   transactions,
   currency,
   onPayCardBill,
+  onGenerateCardBill,
   onLogCardSpend,
-  onPayNextEmi,
   onConvertTxToEmi,
 }: CardsViewProps) {
   const [section, setSection] = useState<"cards" | "emis">("cards");
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
+  const [payAccountId, setPayAccountId] = useState<string>(accounts[0]?.id ?? "");
+  const [generatingCardId, setGeneratingCardId] = useState<string | null>(null);
+  const [genBillAmount, setGenBillAmount] = useState("");
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [convertingTx, setConvertingTx] = useState<Transaction | null>(null);
   const [emiMonths, setEmiMonths] = useState("6");
@@ -167,8 +173,22 @@ export function CardsView({
                   transactions: cardTxs,
                 }) => {
                   const isPaying = payingCardId === card.id;
+                  const isGenerating = generatingCardId === card.id;
                   const isExpanded = expandedCardId === card.id;
                   const highUtil = utilizationPercent >= 75;
+                  const linkedEmis = emis.filter(
+                    (e) => e.cardId === card.id && e.paidMonths < e.totalMonths
+                  );
+                  const linkedEmiTotal = linkedEmis.reduce(
+                    (s, e) => s + e.monthlyAmount,
+                    0
+                  );
+                  const billRemaining = card.currentBill
+                    ? Math.max(
+                        0,
+                        card.currentBill.amount - card.currentBill.paidAmount
+                      )
+                    : null;
 
                   return (
                     <div
@@ -212,7 +232,7 @@ export function CardsView({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => onLogCardSpend(card.id)}
@@ -223,12 +243,37 @@ export function CardsView({
                           <button
                             type="button"
                             onClick={() => {
+                              if (isGenerating) {
+                                setGeneratingCardId(null);
+                              } else {
+                                setPayingCardId(null);
+                                setGeneratingCardId(card.id);
+                                const suggested = used + linkedEmiTotal;
+                                setGenBillAmount(
+                                  suggested > 0 ? String(suggested) : ""
+                                );
+                              }
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold"
+                          >
+                            Bill
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGeneratingCardId(null);
                               setPayingCardId(isPaying ? null : card.id);
-                              setPayAmount(used > 0 ? String(used) : "");
+                              const defaultPay =
+                                billRemaining !== null && billRemaining > 0
+                                  ? billRemaining
+                                  : used;
+                              setPayAmount(
+                                defaultPay > 0 ? String(defaultPay) : ""
+                              );
                             }}
                             className="px-2.5 py-1.5 rounded-xl bg-[#111214] text-white text-xs font-semibold"
                           >
-                            Pay Bill
+                            Pay
                           </button>
                         </div>
                       </div>
@@ -269,35 +314,120 @@ export function CardsView({
                         </div>
                       </div>
 
+                      {card.currentBill && (
+                        <div className="rounded-xl bg-[#F6F6F3] px-3 py-2 flex items-center justify-between text-xs tabular-nums">
+                          <span className="text-[#4B5563]">
+                            Month Bill ({card.currentBill.monthKey}):{" "}
+                            <strong className="text-[#111214]">
+                              {formatMoney(card.currentBill.amount, currency)}
+                            </strong>
+                          </span>
+                          <span
+                            className={`font-semibold ${
+                              billRemaining === 0
+                                ? "text-[#0D9488]"
+                                : "text-[#111214]"
+                            }`}
+                          >
+                            {billRemaining === 0
+                              ? "Paid"
+                              : `${formatMoney(billRemaining ?? 0, currency)} due`}
+                          </span>
+                        </div>
+                      )}
+
+                      {isGenerating && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const num = parseFloat(genBillAmount);
+                            if (!Number.isFinite(num) || num < 0) return;
+                            onGenerateCardBill(card.id, num);
+                            setGeneratingCardId(null);
+                            setGenBillAmount("");
+                          }}
+                          className="bg-[#F6F6F3] rounded-xl p-3 space-y-2"
+                        >
+                          <p className="text-[11px] font-semibold text-[#111214]">
+                            Generate Month Bill
+                          </p>
+                          <div className="text-[11px] text-[#6B7280] space-y-0.5 tabular-nums">
+                            <p>Card usage: {formatMoney(used, currency)}</p>
+                            {linkedEmis.length > 0 && (
+                              <p>
+                                Linked EMIs ({linkedEmis.length}):{" "}
+                                {formatMoney(linkedEmiTotal, currency)}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step="any"
+                              min="0"
+                              required
+                              placeholder="Bill amount"
+                              value={genBillAmount}
+                              onChange={(e) => setGenBillAmount(e.target.value)}
+                              className="flex-1 rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-xs tabular-nums outline-none focus:border-[#111214]"
+                            />
+                            <button
+                              type="submit"
+                              className="px-3 py-2 rounded-xl bg-[#111214] text-white text-xs font-semibold"
+                            >
+                              Save Bill
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
                       {isPaying && (
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
                             const num = parseFloat(payAmount);
                             if (!Number.isFinite(num) || num <= 0) return;
-                            onPayCardBill(card, num);
+                            onPayCardBill(card, num, payAccountId || undefined);
                             setPayingCardId(null);
                             setPayAmount("");
                           }}
-                          className="flex items-center gap-2 pt-2 border-t border-[#F1F1EC]"
+                          className="space-y-2 pt-2 border-t border-[#F1F1EC]"
                         >
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            step="any"
-                            min="1"
-                            required
-                            placeholder="Payment amount"
-                            value={payAmount}
-                            onChange={(e) => setPayAmount(e.target.value)}
-                            className="flex-1 rounded-xl border border-[#E5E5E0] px-3 py-2 text-xs tabular-nums outline-none focus:border-[#111214]"
-                          />
-                          <button
-                            type="submit"
-                            className="px-3 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold"
-                          >
-                            Record Pay
-                          </button>
+                          {accounts.length > 0 && (
+                            <select
+                              value={payAccountId}
+                              onChange={(e) => setPayAccountId(e.target.value)}
+                              className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-xs outline-none focus:border-[#111214]"
+                            >
+                              <option value="">Pay from Cash / Unassigned</option>
+                              {accounts.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  From {a.name}
+                                  {a.last4 ? ` •••• ${a.last4}` : ""}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step="any"
+                              min="1"
+                              required
+                              placeholder="Payment amount"
+                              value={payAmount}
+                              onChange={(e) => setPayAmount(e.target.value)}
+                              className="flex-1 rounded-xl border border-[#E5E5E0] px-3 py-2 text-xs tabular-nums outline-none focus:border-[#111214]"
+                            />
+                            <button
+                              type="submit"
+                              className="px-3 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold"
+                            >
+                              Record Pay
+                            </button>
+                          </div>
                         </form>
                       )}
 
@@ -520,6 +650,9 @@ export function CardsView({
             <p className="text-xs text-[#6B7280] tabular-nums mt-0.5">
               Remaining total: {formatMoney(totalEmiRemaining, currency)}
             </p>
+            <p className="text-[11px] text-[#9CA3AF] mt-1">
+              Card-linked EMIs update automatically when you pay the card bill.
+            </p>
           </div>
 
           {emiStats.length === 0 ? (
@@ -575,13 +708,9 @@ export function CardsView({
                             Paid Off
                           </span>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => onPayNextEmi(emi)}
-                            className="px-3 py-1.5 rounded-xl bg-[#111214] text-white text-xs font-semibold shrink-0"
-                          >
-                            Pay EMI
-                          </button>
+                          <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#F6F6F3] text-[#4B5563]">
+                            Active
+                          </span>
                         )}
                       </div>
 

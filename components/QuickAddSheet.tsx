@@ -6,6 +6,7 @@ import {
   CURRENCY_CONFIG,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
+  type BankAccount,
   type CreditCard,
   type CurrencyCode,
   type Transaction,
@@ -17,6 +18,7 @@ interface QuickAddSheetProps {
   onClose: () => void;
   onAdd: (tx: Omit<Transaction, "id" | "createdAt">) => void;
   currency: CurrencyCode;
+  accounts: BankAccount[];
   cards: CreditCard[];
   defaultCardId?: string;
 }
@@ -26,6 +28,7 @@ export function QuickAddSheet({
   onClose,
   onAdd,
   currency,
+  accounts,
   cards,
   defaultCardId,
 }: QuickAddSheetProps) {
@@ -34,7 +37,13 @@ export function QuickAddSheet({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>("Food & Dining");
   const [date, setDate] = useState(() => getTodayKey());
-  const [cardId, setCardId] = useState<string>(defaultCardId ?? "");
+  const [sourceKey, setSourceKey] = useState<string>(
+    defaultCardId
+      ? `card:${defaultCardId}`
+      : accounts[0]
+      ? `acc:${accounts[0].id}`
+      : ""
+  );
   const [note, setNote] = useState("");
 
   if (!open) return null;
@@ -47,7 +56,7 @@ export function QuickAddSheet({
     setType(next);
     setCategory(next === "income" ? "Salary" : "Food & Dining");
     if (next === "income") {
-      setCardId("");
+      setSourceKey(accounts[0] ? `acc:${accounts[0].id}` : "");
     }
   }
 
@@ -56,13 +65,22 @@ export function QuickAddSheet({
     const numeric = parseFloat(amount);
     if (!Number.isFinite(numeric) || numeric <= 0) return;
 
+    const accountId = sourceKey.startsWith("acc:")
+      ? sourceKey.slice(4)
+      : undefined;
+    const cardId =
+      type === "expense" && sourceKey.startsWith("card:")
+        ? sourceKey.slice(5)
+        : undefined;
+
     onAdd({
       type,
       amount: numeric,
       title: title.trim() || category,
       category,
       date: date || getTodayKey(),
-      cardId: type === "expense" && cardId ? cardId : undefined,
+      accountId,
+      cardId,
       note: note.trim() || undefined,
     });
 
@@ -186,24 +204,38 @@ export function QuickAddSheet({
             </div>
           </div>
 
-          {/* Optional Credit Card */}
-          {type === "expense" && cards.length > 0 && (
+          {/* Payment Account / Credit Card */}
+          {(accounts.length > 0 || (type === "expense" && cards.length > 0)) && (
             <div>
               <p className="text-[11px] font-medium text-[#6B7280] uppercase tracking-wider mb-1.5">
-                Paid Via
+                {type === "income" ? "Deposit To" : "Paid Via"}
               </p>
               <select
-                value={cardId}
-                onChange={(e) => setCardId(e.target.value)}
+                value={sourceKey}
+                onChange={(e) => setSourceKey(e.target.value)}
                 className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#111214]"
               >
-                <option value="">Bank / Cash / UPI</option>
-                {cards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.last4 ? ` •••• ${c.last4}` : ""}
-                  </option>
-                ))}
+                <option value="">Cash / Unassigned</option>
+                {accounts.length > 0 && (
+                  <optgroup label="Bank Accounts">
+                    {accounts.map((a) => (
+                      <option key={a.id} value={`acc:${a.id}`}>
+                        {a.name}
+                        {a.last4 ? ` •••• ${a.last4}` : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {type === "expense" && cards.length > 0 && (
+                  <optgroup label="Credit Cards">
+                    {cards.map((c) => (
+                      <option key={c.id} value={`card:${c.id}`}>
+                        {c.name}
+                        {c.last4 ? ` •••• ${c.last4}` : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
           )}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getTodayKey } from "./calculations";
 import { createEmptyData, createStarterData } from "./seed";
 import type {
+  BankAccount,
   Budget,
   CoinzData,
   CreditCard,
@@ -59,6 +60,7 @@ export function useCoinzStore() {
   const persist = useCallback(async (next: CoinzData) => {
     const stamped: CoinzData = {
       ...next,
+      accounts: next.accounts ?? [],
       cards: next.cards ?? [],
       emis: next.emis ?? [],
       updatedAt: new Date().toISOString(),
@@ -194,6 +196,49 @@ export function useCoinzStore() {
     [data, persist]
   );
 
+  const addAccount = useCallback(
+    (input: Omit<BankAccount, "id" | "createdAt">) => {
+      if (!data) return;
+      const newAcc: BankAccount = {
+        ...input,
+        id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        accounts: [newAcc, ...(data.accounts ?? [])],
+      });
+    },
+    [data, persist]
+  );
+
+  const updateAccount = useCallback(
+    (id: string, updates: Omit<BankAccount, "id" | "createdAt">) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        accounts: (data.accounts ?? []).map((a) =>
+          a.id === id ? { ...a, ...updates } : a
+        ),
+      });
+    },
+    [data, persist]
+  );
+
+  const deleteAccount = useCallback(
+    (id: string) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        accounts: (data.accounts ?? []).filter((a) => a.id !== id),
+        transactions: data.transactions.map((tx) =>
+          tx.accountId === id ? { ...tx, accountId: undefined } : tx
+        ),
+      });
+    },
+    [data, persist]
+  );
+
   const addCard = useCallback(
     (input: Omit<CreditCard, "id" | "createdAt">) => {
       if (!data) return;
@@ -238,22 +283,82 @@ export function useCoinzStore() {
   );
 
   const payCardBill = useCallback(
-    (card: CreditCard, amount: number) => {
+    (card: CreditCard, amount: number, accountId?: string) => {
       if (!data || amount <= 0) return;
+      const todayKey = getTodayKey();
+      const monthKey = todayKey.slice(0, 7);
+
       const newTx: Transaction = {
         id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         type: "expense",
         amount,
         title: `${card.name} Bill Payment`,
         category: "Bills & Utilities",
-        date: getTodayKey(),
+        date: todayKey,
+        accountId: accountId || undefined,
         cardId: card.id,
         isCardPayment: true,
         createdAt: new Date().toISOString(),
       };
+
+      const nextCards = (data.cards ?? []).map((c) => {
+        if (c.id !== card.id || !c.currentBill) return c;
+        return {
+          ...c,
+          currentBill: {
+            ...c.currentBill,
+            paidAmount: c.currentBill.paidAmount + amount,
+          },
+        };
+      });
+
+      // Automatically cover active EMIs linked to this card for this month
+      const nextEmis = (data.emis ?? []).map((emi) => {
+        if (
+          emi.cardId === card.id &&
+          emi.paidMonths < emi.totalMonths &&
+          emi.lastPaidMonth !== monthKey
+        ) {
+          return {
+            ...emi,
+            paidMonths: emi.paidMonths + 1,
+            lastPaidDate: todayKey,
+            lastPaidMonth: monthKey,
+          };
+        }
+        return emi;
+      });
+
       void persist({
         ...data,
+        cards: nextCards,
+        emis: nextEmis,
         transactions: [newTx, ...data.transactions],
+      });
+    },
+    [data, persist]
+  );
+
+  const generateCardBill = useCallback(
+    (cardId: string, billAmount: number) => {
+      if (!data || billAmount < 0) return;
+      const todayKey = getTodayKey();
+      const monthKey = todayKey.slice(0, 7);
+      void persist({
+        ...data,
+        cards: (data.cards ?? []).map((c) =>
+          c.id === cardId
+            ? {
+                ...c,
+                currentBill: {
+                  amount: billAmount,
+                  paidAmount: 0,
+                  generatedDate: todayKey,
+                  monthKey,
+                },
+              }
+            : c
+        ),
       });
     },
     [data, persist]
@@ -404,10 +509,14 @@ export function useCoinzStore() {
     deleteTrip,
     upsertBudget,
     deleteBudget,
+    addAccount,
+    updateAccount,
+    deleteAccount,
     addCard,
     updateCard,
     deleteCard,
     payCardBill,
+    generateCardBill,
     addEmi,
     updateEmi,
     payNextEmi,

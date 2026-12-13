@@ -1,9 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { formatMoney, getTodayKey } from "@/lib/calculations";
+import {
+  computeAccountStats,
+  formatMoney,
+  getTodayKey,
+} from "@/lib/calculations";
 import {
   CURRENCY_CONFIG,
+  type BankAccount,
   type CoinzData,
   type CreditCard,
   type CurrencyCode,
@@ -20,13 +25,16 @@ interface DataViewProps {
   onImportJson: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   onClearAll: () => void;
   onLoadSample: () => void;
+  onAddAccount: (acc: Omit<BankAccount, "id" | "createdAt">) => void;
+  onUpdateAccount: (id: string, acc: Omit<BankAccount, "id" | "createdAt">) => void;
+  onDeleteAccount: (id: string) => void;
   onAddCard: (card: Omit<CreditCard, "id" | "createdAt">) => void;
   onUpdateCard: (id: string, card: Omit<CreditCard, "id" | "createdAt">) => void;
   onDeleteCard: (id: string) => void;
   onAddEmi: (emi: Omit<EmiPlan, "id" | "createdAt">) => void;
   onUpdateEmi: (id: string, emi: Omit<EmiPlan, "id" | "createdAt">) => void;
   onDeleteEmi: (id: string) => void;
-  initialView?: "menu" | "cards" | "json";
+  initialView?: "menu" | "accounts" | "cards" | "json";
 }
 
 export function DataView({
@@ -38,6 +46,9 @@ export function DataView({
   onImportJson,
   onClearAll,
   onLoadSample,
+  onAddAccount,
+  onUpdateAccount,
+  onDeleteAccount,
   onAddCard,
   onUpdateCard,
   onDeleteCard,
@@ -47,10 +58,19 @@ export function DataView({
   initialView = "menu",
 }: DataViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<"menu" | "cards" | "json">(initialView);
+  const [view, setView] = useState<"menu" | "accounts" | "cards" | "json">(
+    initialView
+  );
   const [manageTab, setManageTab] = useState<"cards" | "emis">("cards");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+
+  // Bank Account add/edit state
+  const [showAccForm, setShowAccForm] = useState(false);
+  const [editingAccId, setEditingAccId] = useState<string | null>(null);
+  const [accName, setAccName] = useState("");
+  const [accLast4, setAccLast4] = useState("");
+  const [accOpening, setAccOpening] = useState("");
 
   // Card add/edit state
   const [showCardForm, setShowCardForm] = useState(false);
@@ -73,6 +93,11 @@ export function DataView({
   const [emiPaidMonths, setEmiPaidMonths] = useState("0");
   const [emiCardId, setEmiCardId] = useState("");
 
+  const accounts = data.accounts ?? [];
+  const { accountStats, totalBalance } = computeAccountStats(
+    accounts,
+    data.transactions
+  );
   const cards = data.cards ?? [];
   const emis = data.emis ?? [];
   const existingGroups = Array.from(
@@ -86,6 +111,38 @@ export function DataView({
 
   const jsonString = JSON.stringify(data, null, 2);
   const fileName = `coinz-data-${getTodayKey()}.json`;
+
+  function resetAccForm() {
+    setEditingAccId(null);
+    setAccName("");
+    setAccLast4("");
+    setAccOpening("");
+    setShowAccForm(false);
+  }
+
+  function startEditAcc(acc: BankAccount) {
+    setEditingAccId(acc.id);
+    setAccName(acc.name);
+    setAccLast4(acc.last4 ?? "");
+    setAccOpening(String(acc.openingBalance));
+    setShowAccForm(true);
+  }
+
+  function handleSaveAcc(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accName.trim()) return;
+    const payload = {
+      name: accName.trim(),
+      last4: accLast4.trim().slice(0, 4) || undefined,
+      openingBalance: parseFloat(accOpening) || 0,
+    };
+    if (editingAccId) {
+      onUpdateAccount(editingAccId, payload);
+    } else {
+      onAddAccount(payload);
+    }
+    resetAccForm();
+  }
 
   function resetCardForm() {
     setEditingCardId(null);
@@ -245,6 +302,36 @@ export function DataView({
         <div className="bg-white rounded-2xl border border-[#E5E5E0] divide-y divide-[#F1F1EC] overflow-hidden">
           <button
             type="button"
+            onClick={() => setView("accounts")}
+            className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-[#F6F6F3] flex items-center justify-center text-[#111214]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 22h18" />
+                  <path d="M6 18v-7" />
+                  <path d="M10 18v-7" />
+                  <path d="M14 18v-7" />
+                  <path d="M18 18v-7" />
+                  <path d="M12 2 2 7h20z" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#111214]">
+                  Bank Accounts
+                </p>
+                <p className="text-xs text-[#6B7280] tabular-nums">
+                  {accounts.length} accounts · {formatMoney(totalBalance, data.currency)}
+                </p>
+              </div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setView("cards")}
             className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
           >
@@ -320,6 +407,156 @@ export function DataView({
             }`}
           />
         </div>
+      </div>
+    );
+  }
+
+  if (view === "accounts") {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setView("menu")}
+            className="w-8 h-8 rounded-full bg-white border border-[#E5E5E0] flex items-center justify-center text-[#111214]"
+            aria-label="Back to Profile"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <div>
+            <h2 className="text-base font-semibold text-[#111214]">
+              Bank Accounts
+            </h2>
+            <p className="text-xs text-[#6B7280]">Profile &gt; Bank Accounts</p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+              Total Balance
+            </p>
+            <p className="text-xl font-semibold text-[#111214] tabular-nums mt-0.5">
+              {formatMoney(totalBalance, data.currency)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (showAccForm) resetAccForm();
+              else setShowAccForm(true);
+            }}
+            className="px-3.5 py-2 rounded-full bg-[#111214] text-white text-xs font-semibold"
+          >
+            {showAccForm ? "Close" : "+ Add Account"}
+          </button>
+        </div>
+
+        {showAccForm && (
+          <form
+            onSubmit={handleSaveAcc}
+            className="bg-white rounded-2xl border-2 border-[#111214] p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#111214]">
+                {editingAccId ? "Edit Account" : "Add Bank Account"}
+              </span>
+              <button
+                type="button"
+                onClick={resetAccForm}
+                className="text-xs text-[#6B7280]"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="Account name (e.g. HDFC)"
+                value={accName}
+                onChange={(e) => setAccName(e.target.value)}
+                className="col-span-2 rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm outline-none focus:border-[#111214]"
+              />
+              <input
+                type="text"
+                maxLength={4}
+                inputMode="numeric"
+                placeholder="Last 4"
+                value={accLast4}
+                onChange={(e) => setAccLast4(e.target.value)}
+                className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+              />
+            </div>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              placeholder="Opening balance"
+              value={accOpening}
+              onChange={(e) => setAccOpening(e.target.value)}
+              className="w-full rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-[#111214] text-white text-xs font-semibold"
+            >
+              {editingAccId ? "Save Changes" : "Save Account"}
+            </button>
+          </form>
+        )}
+
+        {accountStats.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#E5E5E0] p-8 text-center">
+            <p className="text-sm font-medium text-[#111214]">No accounts yet</p>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Add your bank accounts to pay bills, log income, and track balances.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {accountStats.map(({ account, balance }) => (
+              <div
+                key={account.id}
+                className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-semibold text-[#111214]">
+                      {account.name}
+                    </p>
+                    {account.last4 && (
+                      <span className="text-[11px] font-mono text-[#6B7280]">
+                        •••• {account.last4}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-[#0D9488] tabular-nums mt-0.5">
+                    Balance: {formatMoney(balance, data.currency)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditAcc(account)}
+                    className="px-3 py-1.5 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteAccount(account.id)}
+                    className="text-xs text-[#E11D48] px-1"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

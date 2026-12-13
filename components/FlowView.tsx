@@ -2,16 +2,27 @@
 
 import { useState } from "react";
 import {
+  computeAccountStats,
   filterTransactionsByPeriod,
   formatMoney,
   formatPeriodLabel,
+  getTodayKey,
   shiftPeriodKey,
   summarizeFlow,
 } from "@/lib/calculations";
-import type { CreditCard, CurrencyCode, PeriodMode, Transaction } from "@/lib/types";
+import type {
+  BankAccount,
+  CreditCard,
+  CurrencyCode,
+  PeriodMode,
+  Transaction,
+} from "@/lib/types";
+
+type FlowViewMode = "day" | "month" | "calendar";
 
 interface FlowViewProps {
   transactions: Transaction[];
+  accounts: BankAccount[];
   cards: CreditCard[];
   currency: CurrencyCode;
   period: PeriodMode;
@@ -23,6 +34,7 @@ interface FlowViewProps {
 
 export function FlowView({
   transactions,
+  accounts,
   cards,
   currency,
   period,
@@ -31,11 +43,21 @@ export function FlowView({
   onAnchorChange,
   onDeleteTx,
 }: FlowViewProps) {
+  const [flowMode, setFlowMode] = useState<FlowViewMode>(
+    period === "day" ? "day" : "month"
+  );
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  const periodTxs = filterTransactionsByPeriod(transactions, anchorDate, period);
-  const summary = summarizeFlow(periodTxs);
+  const effectivePeriod: PeriodMode = flowMode === "day" ? "day" : "month";
+  const periodTxs = filterTransactionsByPeriod(
+    transactions,
+    anchorDate,
+    flowMode === "calendar" ? "day" : effectivePeriod
+  );
+  const monthTxs = filterTransactionsByPeriod(transactions, anchorDate, "month");
+  const summary = summarizeFlow(flowMode === "calendar" ? monthTxs : periodTxs);
+  const selectedDaySummary = summarizeFlow(periodTxs);
 
   const visibleTxs = periodTxs.filter((tx) => {
     if (filter === "income") return tx.type === "income";
@@ -44,18 +66,44 @@ export function FlowView({
   });
 
   const cardMap = new Map(cards.map((c) => [c.id, c.name]));
+  const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+  const { accountStats } = computeAccountStats(accounts, transactions);
+
+  // Calendar grid computation
+  const [calYear, calMonth] = anchorDate.split("-").map(Number);
+  const firstDayOfWeek = new Date(calYear, (calMonth || 1) - 1, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth || 1, 0).getDate();
+  const monthPrefix = anchorDate.slice(0, 7);
+  const todayKey = getTodayKey();
+
+  const dayMap = new Map<string, { income: number; expense: number }>();
+  for (const tx of monthTxs) {
+    const entry = dayMap.get(tx.date) ?? { income: 0, expense: 0 };
+    if (tx.type === "income") entry.income += tx.amount;
+    else entry.expense += tx.amount;
+    dayMap.set(tx.date, entry);
+  }
+
+  function handleModeSwitch(mode: FlowViewMode) {
+    setFlowMode(mode);
+    if (mode === "day" || mode === "month") {
+      onPeriodChange(mode);
+    } else {
+      onPeriodChange("month");
+    }
+  }
 
   return (
     <div className="space-y-4">
-      {/* Period Switcher */}
+      {/* Period Switcher: Day | Month | Calendar */}
       <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EAEAE4]">
-        {(["day", "month", "year"] as const).map((m) => (
+        {(["day", "month", "calendar"] as const).map((m) => (
           <button
             key={m}
             type="button"
-            onClick={() => onPeriodChange(m)}
+            onClick={() => handleModeSwitch(m)}
             className={`py-1.5 text-xs font-semibold rounded-lg capitalize transition-all ${
-              period === m
+              flowMode === m
                 ? "bg-white text-[#111214] shadow-xs"
                 : "text-[#6B7280]"
             }`}
@@ -69,7 +117,9 @@ export function FlowView({
       <div className="flex items-center justify-between px-1">
         <button
           type="button"
-          onClick={() => onAnchorChange(shiftPeriodKey(anchorDate, period, -1))}
+          onClick={() =>
+            onAnchorChange(shiftPeriodKey(anchorDate, effectivePeriod, -1))
+          }
           className="w-8 h-8 rounded-full bg-white border border-[#E5E5E0] flex items-center justify-center text-[#111214] active:scale-95"
           aria-label="Previous period"
         >
@@ -79,12 +129,14 @@ export function FlowView({
         </button>
 
         <span className="text-sm font-semibold text-[#111214]">
-          {formatPeriodLabel(anchorDate, period)}
+          {formatPeriodLabel(anchorDate, effectivePeriod)}
         </span>
 
         <button
           type="button"
-          onClick={() => onAnchorChange(shiftPeriodKey(anchorDate, period, 1))}
+          onClick={() =>
+            onAnchorChange(shiftPeriodKey(anchorDate, effectivePeriod, 1))
+          }
           className="w-8 h-8 rounded-full bg-white border border-[#E5E5E0] flex items-center justify-center text-[#111214] active:scale-95"
           aria-label="Next period"
         >
@@ -98,7 +150,7 @@ export function FlowView({
       <div className="bg-white rounded-3xl border border-[#E5E5E0] p-5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-            Net {period === "day" ? "Daily" : period === "month" ? "Monthly" : "Yearly"} Flow
+            Net {flowMode === "day" ? "Daily" : "Monthly"} Flow
           </span>
           {summary.income > 0 && (
             <span
@@ -143,6 +195,98 @@ export function FlowView({
         </div>
       </div>
 
+      {/* Bank Accounts Strip */}
+      {accountStats.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {accountStats.map(({ account, balance }) => (
+            <div
+              key={account.id}
+              className="bg-white rounded-2xl border border-[#E5E5E0] px-3.5 py-2.5 shrink-0 min-w-[132px]"
+            >
+              <p className="text-[11px] text-[#6B7280] truncate">
+                {account.name}
+              </p>
+              <p className="text-sm font-semibold text-[#111214] tabular-nums mt-0.5">
+                {formatMoney(balance, currency)}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Calendar Grid (when in Calendar mode) */}
+      {flowMode === "calendar" && (
+        <div className="bg-white rounded-2xl border border-[#E5E5E0] p-3.5 space-y-2.5">
+          <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-[#9CA3AF] uppercase">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+              <span key={d}>{d}</span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
+              <div key={`empty-${idx}`} className="h-11" />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1;
+              const dateKey = `${monthPrefix}-${String(dayNum).padStart(2, "0")}`;
+              const stats = dayMap.get(dateKey);
+              const isSelected = anchorDate === dateKey;
+              const isToday = todayKey === dateKey;
+
+              return (
+                <button
+                  key={dateKey}
+                  type="button"
+                  onClick={() => onAnchorChange(dateKey)}
+                  className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                    isSelected
+                      ? "bg-[#111214] text-white"
+                      : isToday
+                      ? "bg-[#F6F6F3] text-[#111214] ring-1 ring-[#111214]/30"
+                      : "hover:bg-[#F9F9F7] text-[#111214]"
+                  }`}
+                >
+                  <span className="text-xs font-medium tabular-nums">
+                    {dayNum}
+                  </span>
+                  <div className="flex items-center gap-0.5 h-1.5">
+                    {stats && stats.income > 0 && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? "bg-[#34D399]" : "bg-[#0D9488]"
+                        }`}
+                      />
+                    )}
+                    {stats && stats.expense > 0 && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? "bg-[#FB7185]" : "bg-[#E11D48]"
+                        }`}
+                      />
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-[#F1F1EC] flex items-center justify-between text-xs tabular-nums">
+            <span className="font-semibold text-[#111214]">
+              {formatPeriodLabel(anchorDate, "day")}
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-[#0D9488] font-medium">
+                +{formatMoney(selectedDaySummary.income, currency, { compact: true })}
+              </span>
+              <span className="text-[#E11D48] font-medium">
+                -{formatMoney(selectedDaySummary.expense, currency, { compact: true })}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Filter Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {(
@@ -179,6 +323,9 @@ export function FlowView({
         ) : (
           visibleTxs.map((tx) => {
             const cardName = tx.cardId ? cardMap.get(tx.cardId) : undefined;
+            const accountName = tx.accountId
+              ? accountMap.get(tx.accountId)
+              : undefined;
             const isConfirm = confirmId === tx.id;
 
             return (
@@ -191,6 +338,11 @@ export function FlowView({
                     <p className="text-sm font-medium text-[#111214] truncate">
                       {tx.title}
                     </p>
+                    {accountName && (
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#0D9488] shrink-0">
+                        {accountName}
+                      </span>
+                    )}
                     {cardName && (
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151] shrink-0">
                         {cardName}

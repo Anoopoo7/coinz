@@ -1,5 +1,6 @@
 import {
   CURRENCY_CONFIG,
+  type BankAccount,
   type Budget,
   type CreditCard,
   type CurrencyCode,
@@ -403,7 +404,13 @@ function computeCardBillStatus(
   const paidSinceLastBill = cardTxs.some(
     (t) => t.isCardPayment && t.date >= lastBillKey
   );
-  const isBillPaid = used <= 0 || paidSinceLastBill;
+  const currentBillRemaining = card.currentBill
+    ? Math.max(0, card.currentBill.amount - card.currentBill.paidAmount)
+    : null;
+  const isBillPaid =
+    currentBillRemaining !== null
+      ? currentBillRemaining <= 0
+      : used <= 0 || paidSinceLastBill;
 
   const daysUntilDue = diffDays(today, dueDate);
   const daysUntilNextBill = diffDays(today, nextBillDate);
@@ -568,10 +575,11 @@ export function computeEmiStats(
       emi.totalMonths > 0
         ? Math.min(100, Math.round((emi.paidMonths / emi.totalMonths) * 100))
         : 0;
-    const lastPaidDate =
+    const txLastPaid =
       transactions
         .filter((t) => t.emiId === emi.id && t.isEmiInstallment)
         .sort((a, b) => b.date.localeCompare(a.date))[0]?.date ?? null;
+    const lastPaidDate = emi.lastPaidDate ?? txLastPaid;
 
     return {
       emi,
@@ -583,4 +591,31 @@ export function computeEmiStats(
       lastPaidDate,
     };
   });
+}
+
+export interface AccountStats {
+  account: BankAccount;
+  balance: number;
+  totalIn: number;
+  totalOut: number;
+}
+
+export function computeAccountStats(
+  accounts: BankAccount[],
+  transactions: Transaction[]
+): { accountStats: AccountStats[]; totalBalance: number } {
+  const accountStats = accounts.map((account) => {
+    const accTxs = transactions.filter((t) => t.accountId === account.id);
+    const totalIn = accTxs
+      .filter((t) => t.type === "income")
+      .reduce((s, t) => s + t.amount, 0);
+    const totalOut = accTxs
+      .filter((t) => t.type === "expense" && (!t.cardId || t.isCardPayment))
+      .reduce((s, t) => s + t.amount, 0);
+    const balance = account.openingBalance + totalIn - totalOut;
+    return { account, balance, totalIn, totalOut };
+  });
+
+  const totalBalance = accountStats.reduce((s, a) => s + a.balance, 0);
+  return { accountStats, totalBalance };
 }

@@ -31,6 +31,7 @@ export function createEmptyData(currency: CoinzData["currency"] = "INR"): CoinzD
     transactions: [],
     trips: [],
     budgets: [],
+    accounts: [],
     cards: [],
     emis: [],
   };
@@ -45,6 +46,15 @@ export function createStarterData(): CoinzData {
     version: 1,
     currency: "INR",
     updatedAt: nowIso,
+    accounts: [
+      {
+        id: "acc-primary",
+        name: "HDFC Savings",
+        last4: "3104",
+        openingBalance: 45000,
+        createdAt: nowIso,
+      },
+    ],
     cards: [
       {
         id: cardId,

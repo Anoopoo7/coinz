@@ -26,13 +26,16 @@ export function CoinzApp() {
     deleteTransaction,
     upsertBudget,
     deleteBudget,
+    addAccount,
+    updateAccount,
+    deleteAccount,
     addCard,
     updateCard,
     deleteCard,
     payCardBill,
+    generateCardBill,
     addEmi,
     updateEmi,
-    payNextEmi,
     deleteEmi,
     convertTxToEmi,
     setCurrency,
@@ -149,6 +152,7 @@ export function CoinzApp() {
             {tab === "flow" && (
               <FlowView
                 transactions={data.transactions}
+                accounts={data.accounts ?? []}
                 cards={data.cards ?? []}
                 currency={data.currency}
                 period={period}
@@ -170,13 +174,14 @@ export function CoinzApp() {
             )}
             {tab === "cards" && (
               <CardsView
+                accounts={data.accounts ?? []}
                 cards={data.cards ?? []}
                 emis={data.emis ?? []}
                 transactions={data.transactions}
                 currency={data.currency}
                 onPayCardBill={payCardBill}
+                onGenerateCardBill={generateCardBill}
                 onLogCardSpend={(cardId) => openQuickAdd({ cardId })}
-                onPayNextEmi={payNextEmi}
                 onConvertTxToEmi={convertTxToEmi}
               />
             )}
@@ -201,6 +206,9 @@ export function CoinzApp() {
                 onImportJson={importJsonData}
                 onClearAll={clearAllData}
                 onLoadSample={loadSampleData}
+                onAddAccount={addAccount}
+                onUpdateAccount={updateAccount}
+                onDeleteAccount={deleteAccount}
                 onAddCard={addCard}
                 onUpdateCard={updateCard}
                 onDeleteCard={deleteCard}
@@ -316,6 +324,7 @@ export function CoinzApp() {
           onClose={() => setQuickAddOpen(false)}
           onAdd={addTransaction}
           currency={data.currency}
+          accounts={data.accounts ?? []}
           cards={data.cards ?? []}
           defaultCardId={defaultCardId}
         />
