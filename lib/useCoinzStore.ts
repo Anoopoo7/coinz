@@ -275,6 +275,19 @@ export function useCoinzStore() {
     [data, persist]
   );
 
+  const updateEmi = useCallback(
+    (id: string, updates: Omit<EmiPlan, "id" | "createdAt">) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        emis: (data.emis ?? []).map((e) =>
+          e.id === id ? { ...e, ...updates } : e
+        ),
+      });
+    },
+    [data, persist]
+  );
+
   const payNextEmi = useCallback(
     (emi: EmiPlan) => {
       if (!data || emi.paidMonths >= emi.totalMonths) return;
@@ -365,6 +378,7 @@ export function useCoinzStore() {
     deleteCard,
     payCardBill,
     addEmi,
+    updateEmi,
     payNextEmi,
     deleteEmi,
     setCurrency,

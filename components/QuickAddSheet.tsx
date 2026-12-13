@@ -10,7 +10,6 @@ import {
   type CurrencyCode,
   type Transaction,
   type TransactionType,
-  type Trip,
 } from "@/lib/types";
 
 interface QuickAddSheetProps {
@@ -18,9 +17,7 @@ interface QuickAddSheetProps {
   onClose: () => void;
   onAdd: (tx: Omit<Transaction, "id" | "createdAt">) => void;
   currency: CurrencyCode;
-  trips: Trip[];
   cards: CreditCard[];
-  defaultTripId?: string;
   defaultCardId?: string;
 }
 
@@ -29,19 +26,14 @@ export function QuickAddSheet({
   onClose,
   onAdd,
   currency,
-  trips,
   cards,
-  defaultTripId,
   defaultCardId,
 }: QuickAddSheetProps) {
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<string>(
-    defaultTripId ? "Travel" : "Food & Dining"
-  );
+  const [category, setCategory] = useState<string>("Food & Dining");
   const [date, setDate] = useState(() => getTodayKey());
-  const [tripId, setTripId] = useState<string>(defaultTripId ?? "");
   const [cardId, setCardId] = useState<string>(defaultCardId ?? "");
   const [note, setNote] = useState("");
 
@@ -49,14 +41,12 @@ export function QuickAddSheet({
 
   const categories =
     type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-  const activeTrips = trips.filter((t) => t.status === "active");
   const symbol = CURRENCY_CONFIG[currency]?.symbol ?? "₹";
 
   function handleTypeSwitch(next: TransactionType) {
     setType(next);
     setCategory(next === "income" ? "Salary" : "Food & Dining");
     if (next === "income") {
-      setTripId("");
       setCardId("");
     }
   }
@@ -72,7 +62,6 @@ export function QuickAddSheet({
       title: title.trim() || category,
       category,
       date: date || getTodayKey(),
-      tripId: type === "expense" && tripId ? tripId : undefined,
       cardId: type === "expense" && cardId ? cardId : undefined,
       note: note.trim() || undefined,
     });
@@ -213,27 +202,6 @@ export function QuickAddSheet({
                   <option key={c.id} value={c.id}>
                     {c.name}
                     {c.last4 ? ` •••• ${c.last4}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Optional Trip Tag */}
-          {type === "expense" && activeTrips.length > 0 && (
-            <div>
-              <p className="text-[11px] font-medium text-[#6B7280] uppercase tracking-wider mb-1.5">
-                Link to Trip (Optional)
-              </p>
-              <select
-                value={tripId}
-                onChange={(e) => setTripId(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#111214]"
-              >
-                <option value="">Not a trip expense</option>
-                {activeTrips.map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {tr.name}
                   </option>
                 ))}
               </select>

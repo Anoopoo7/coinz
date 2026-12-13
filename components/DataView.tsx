@@ -1,8 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { getTodayKey } from "@/lib/calculations";
-import { CURRENCY_CONFIG, type CoinzData, type CurrencyCode } from "@/lib/types";
+import { formatMoney, getTodayKey } from "@/lib/calculations";
+import {
+  CURRENCY_CONFIG,
+  type CoinzData,
+  type CreditCard,
+  type CurrencyCode,
+  type EmiPlan,
+} from "@/lib/types";
 import type { SyncState } from "@/lib/useCoinzStore";
 
 interface DataViewProps {
@@ -14,6 +20,13 @@ interface DataViewProps {
   onImportJson: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   onClearAll: () => void;
   onLoadSample: () => void;
+  onAddCard: (card: Omit<CreditCard, "id" | "createdAt">) => void;
+  onUpdateCard: (id: string, card: Omit<CreditCard, "id" | "createdAt">) => void;
+  onDeleteCard: (id: string) => void;
+  onAddEmi: (emi: Omit<EmiPlan, "id" | "createdAt">) => void;
+  onUpdateEmi: (id: string, emi: Omit<EmiPlan, "id" | "createdAt">) => void;
+  onDeleteEmi: (id: string) => void;
+  initialView?: "menu" | "cards" | "json";
 }
 
 export function DataView({
@@ -25,13 +38,158 @@ export function DataView({
   onImportJson,
   onClearAll,
   onLoadSample,
+  onAddCard,
+  onUpdateCard,
+  onDeleteCard,
+  onAddEmi,
+  onUpdateEmi,
+  onDeleteEmi,
+  initialView = "menu",
 }: DataViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<"menu" | "cards" | "json">(initialView);
+  const [manageTab, setManageTab] = useState<"cards" | "emis">("cards");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
 
+  // Card add/edit state
+  const [showCardForm, setShowCardForm] = useState(false);
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [cardName, setCardName] = useState("");
+  const [last4, setLast4] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
+  const [sharedLimitGroup, setSharedLimitGroup] = useState("");
+  const [initialUsed, setInitialUsed] = useState("");
+  const [billingDay, setBillingDay] = useState("15");
+  const [dueDay, setDueDay] = useState("5");
+
+  // EMI add/edit state
+  const [showEmiForm, setShowEmiForm] = useState(false);
+  const [editingEmiId, setEditingEmiId] = useState<string | null>(null);
+  const [emiTitle, setEmiTitle] = useState("");
+  const [emiTotal, setEmiTotal] = useState("");
+  const [emiMonthly, setEmiMonthly] = useState("");
+  const [emiMonths, setEmiMonths] = useState("12");
+  const [emiPaidMonths, setEmiPaidMonths] = useState("0");
+  const [emiCardId, setEmiCardId] = useState("");
+
+  const cards = data.cards ?? [];
+  const emis = data.emis ?? [];
+  const existingGroups = Array.from(
+    new Set(
+      cards
+        .map((c) => c.sharedLimitGroup?.trim())
+        .filter((g): g is string => Boolean(g))
+    )
+  );
+  const cardNameMap = new Map(cards.map((c) => [c.id, c.name]));
+
   const jsonString = JSON.stringify(data, null, 2);
   const fileName = `coinz-data-${getTodayKey()}.json`;
+
+  function resetCardForm() {
+    setEditingCardId(null);
+    setCardName("");
+    setLast4("");
+    setCreditLimit("");
+    setSharedLimitGroup("");
+    setInitialUsed("");
+    setBillingDay("15");
+    setDueDay("5");
+    setShowCardForm(false);
+  }
+
+  function startEditCard(card: CreditCard) {
+    setEditingCardId(card.id);
+    setCardName(card.name);
+    setLast4(card.last4 ?? "");
+    setCreditLimit(String(card.creditLimit));
+    setSharedLimitGroup(card.sharedLimitGroup ?? "");
+    setInitialUsed(card.initialUsed ? String(card.initialUsed) : "");
+    setBillingDay(String(card.billingDay));
+    setDueDay(String(card.dueDay));
+    setShowCardForm(true);
+  }
+
+  function handleSaveCard(e: React.FormEvent) {
+    e.preventDefault();
+    const limitNum = parseFloat(creditLimit);
+    if (!cardName.trim() || !Number.isFinite(limitNum) || limitNum <= 0) return;
+    const payload = {
+      name: cardName.trim(),
+      last4: last4.trim().slice(0, 4) || undefined,
+      creditLimit: limitNum,
+      sharedLimitGroup: sharedLimitGroup.trim() || undefined,
+      initialUsed: parseFloat(initialUsed) || 0,
+      billingDay: Math.min(31, Math.max(1, parseInt(billingDay, 10) || 15)),
+      dueDay: Math.min(31, Math.max(1, parseInt(dueDay, 10) || 5)),
+    };
+    if (editingCardId) {
+      onUpdateCard(editingCardId, payload);
+    } else {
+      onAddCard(payload);
+    }
+    resetCardForm();
+  }
+
+  function resetEmiForm() {
+    setEditingEmiId(null);
+    setEmiTitle("");
+    setEmiTotal("");
+    setEmiMonthly("");
+    setEmiMonths("12");
+    setEmiPaidMonths("0");
+    setEmiCardId("");
+    setShowEmiForm(false);
+  }
+
+  function startEditEmi(emi: EmiPlan) {
+    setEditingEmiId(emi.id);
+    setEmiTitle(emi.title);
+    setEmiTotal(String(emi.totalAmount));
+    setEmiMonthly(String(emi.monthlyAmount));
+    setEmiMonths(String(emi.totalMonths));
+    setEmiPaidMonths(String(emi.paidMonths));
+    setEmiCardId(emi.cardId ?? "");
+    setShowEmiForm(true);
+  }
+
+  function handleSaveEmi(e: React.FormEvent) {
+    e.preventDefault();
+    const monthsNum = parseInt(emiMonths, 10);
+    const monthlyNum = parseFloat(emiMonthly);
+    const totalNum = parseFloat(emiTotal) || monthlyNum * monthsNum;
+    const paidNum = Math.min(
+      monthsNum,
+      Math.max(0, parseInt(emiPaidMonths, 10) || 0)
+    );
+
+    if (
+      !emiTitle.trim() ||
+      !Number.isFinite(monthlyNum) ||
+      monthlyNum <= 0 ||
+      !Number.isFinite(monthsNum) ||
+      monthsNum <= 0
+    ) {
+      return;
+    }
+
+    const payload = {
+      title: emiTitle.trim(),
+      cardId: emiCardId || undefined,
+      totalAmount: totalNum,
+      monthlyAmount: monthlyNum,
+      totalMonths: monthsNum,
+      paidMonths: paidNum,
+      startDate: getTodayKey(),
+    };
+    if (editingEmiId) {
+      onUpdateEmi(editingEmiId, payload);
+    } else {
+      onAddEmi(payload);
+    }
+    resetEmiForm();
+  }
 
   function handleDownload() {
     const blob = new Blob([jsonString], { type: "application/json" });
@@ -56,7 +214,7 @@ export function DataView({
         setStatusMsg("Shared JSON file");
         return;
       } catch {
-        // Fallback to download if user cancels or share fails
+        // Fallback to download
       }
     }
     handleDownload();
@@ -67,44 +225,530 @@ export function DataView({
     if (!file) return;
     const text = await file.text();
     const res = await onImportJson(text);
-    setStatusMsg(res.ok ? "Imported JSON & synced to disk" : res.error ?? "Import failed");
+    setStatusMsg(
+      res.ok ? "Imported JSON & synced to disk" : res.error ?? "Import failed"
+    );
     e.target.value = "";
+  }
+
+  if (view === "menu") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#111214]">Profile</h2>
+          <p className="text-xs text-[#6B7280]">
+            Manage cards, EMI plans &amp; portable JSON
+          </p>
+        </div>
+
+        {/* Navigation Menu */}
+        <div className="bg-white rounded-2xl border border-[#E5E5E0] divide-y divide-[#F1F1EC] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setView("cards")}
+            className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-[#F6F6F3] flex items-center justify-center text-[#111214]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="20" height="14" x="2" y="5" rx="2" />
+                  <line x1="2" x2="22" y1="10" y2="10" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#111214]">
+                  Cards &amp; EMIs
+                </p>
+                <p className="text-xs text-[#6B7280]">
+                  {cards.length} cards · {emis.length} EMI plans
+                </p>
+              </div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView("json")}
+            className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-[#F6F6F3] flex items-center justify-center text-[#111214]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#111214]">
+                  JSON Backup &amp; Settings
+                </p>
+                <p className="text-xs text-[#6B7280]">
+                  {data.currency} · Send, export, import &amp; PWA
+                </p>
+              </div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Sync Status Card */}
+        <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-[#6B7280]">JSON File Sync</p>
+            <p className="text-sm font-semibold text-[#111214] mt-0.5">
+              {syncState === "synced"
+                ? "Saved to data/coinz-data.json"
+                : syncState === "saving"
+                ? "Writing JSON..."
+                : syncState === "offline"
+                ? "Offline (cached locally)"
+                : "Loading..."}
+            </p>
+          </div>
+          <span
+            className={`w-2.5 h-2.5 rounded-full ${
+              syncState === "synced"
+                ? "bg-[#0D9488]"
+                : syncState === "offline"
+                ? "bg-[#D97706]"
+                : "bg-[#9CA3AF]"
+            }`}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (view === "cards") {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setView("menu")}
+            className="w-8 h-8 rounded-full bg-white border border-[#E5E5E0] flex items-center justify-center text-[#111214]"
+            aria-label="Back to Profile"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <div>
+            <h2 className="text-base font-semibold text-[#111214]">
+              Manage Cards &amp; EMIs
+            </h2>
+            <p className="text-xs text-[#6B7280]">
+              Profile &gt; Cards
+            </p>
+          </div>
+        </div>
+
+        {/* Cards | EMIs Toggle */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EAEAE4]">
+          <button
+            type="button"
+            onClick={() => setManageTab("cards")}
+            className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              manageTab === "cards"
+                ? "bg-white text-[#111214] shadow-xs"
+                : "text-[#6B7280]"
+            }`}
+          >
+            Credit Cards ({cards.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setManageTab("emis")}
+            className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              manageTab === "emis"
+                ? "bg-white text-[#111214] shadow-xs"
+                : "text-[#6B7280]"
+            }`}
+          >
+            EMI Plans ({emis.length})
+          </button>
+        </div>
+
+        {manageTab === "cards" ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-[#6B7280]">
+                Configure limits, shared pools &amp; dates
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showCardForm) resetCardForm();
+                  else setShowCardForm(true);
+                }}
+                className="px-3.5 py-2 rounded-full bg-[#111214] text-white text-xs font-semibold"
+              >
+                {showCardForm ? "Close" : "+ Add Card"}
+              </button>
+            </div>
+
+            {showCardForm && (
+              <form
+                onSubmit={handleSaveCard}
+                className="bg-white rounded-2xl border-2 border-[#111214] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#111214]">
+                    {editingCardId ? "Edit Card" : "Add New Card"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetCardForm}
+                    className="text-xs text-[#6B7280]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Card name"
+                    value={cardName}
+                    onChange={(e) => setCardName(e.target.value)}
+                    className="col-span-2 rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm outline-none focus:border-[#111214]"
+                  />
+                  <input
+                    type="text"
+                    maxLength={4}
+                    inputMode="numeric"
+                    placeholder="Last 4"
+                    value={last4}
+                    onChange={(e) => setLast4(e.target.value)}
+                    className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    required
+                    min="1"
+                    placeholder="Credit limit"
+                    value={creditLimit}
+                    onChange={(e) => setCreditLimit(e.target.value)}
+                    className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    placeholder="Opening used"
+                    value={initialUsed}
+                    onChange={(e) => setInitialUsed(e.target.value)}
+                    className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+                  />
+                </div>
+                <div>
+                  <input
+                    type="text"
+                    list="profile-shared-groups"
+                    placeholder="Shared limit group (e.g. Axis Bank)"
+                    value={sharedLimitGroup}
+                    onChange={(e) => setSharedLimitGroup(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm outline-none focus:border-[#111214]"
+                  />
+                  {existingGroups.length > 0 && (
+                    <datalist id="profile-shared-groups">
+                      {existingGroups.map((g) => (
+                        <option key={g} value={g} />
+                      ))}
+                    </datalist>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-[#6B7280] flex flex-col gap-1">
+                    Bill Day
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={billingDay}
+                      onChange={(e) => setBillingDay(e.target.value)}
+                      className="rounded-xl border border-[#E5E5E0] px-3 py-1.5 text-sm text-[#111214] tabular-nums outline-none"
+                    />
+                  </label>
+                  <label className="text-xs text-[#6B7280] flex flex-col gap-1">
+                    Due Day
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={dueDay}
+                      onChange={(e) => setDueDay(e.target.value)}
+                      className="rounded-xl border border-[#E5E5E0] px-3 py-1.5 text-sm text-[#111214] tabular-nums outline-none"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#111214] text-white text-xs font-semibold"
+                >
+                  {editingCardId ? "Save Changes" : "Save Card"}
+                </button>
+              </form>
+            )}
+
+            {cards.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#E5E5E0] p-8 text-center">
+                <p className="text-sm font-medium text-[#111214]">No cards yet</p>
+                <p className="text-xs text-[#6B7280] mt-1">
+                  Tap + Add Card to add your credit cards.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {cards.map((card) => (
+                  <div
+                    key={card.id}
+                    className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-sm font-semibold text-[#111214]">
+                          {card.name}
+                        </p>
+                        {card.last4 && (
+                          <span className="text-[11px] font-mono text-[#6B7280]">
+                            •••• {card.last4}
+                          </span>
+                        )}
+                        {card.sharedLimitGroup && (
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#0D9488]">
+                            {card.sharedLimitGroup}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#6B7280] tabular-nums mt-0.5">
+                        Limit {formatMoney(card.creditLimit, data.currency)} · Bill{" "}
+                        {card.billingDay} · Due {card.dueDay}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditCard(card)}
+                        className="px-3 py-1.5 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCard(card.id)}
+                        className="text-xs text-[#E11D48] px-1"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-[#6B7280]">
+                Create &amp; edit card or bank EMI plans
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showEmiForm) resetEmiForm();
+                  else setShowEmiForm(true);
+                }}
+                className="px-3.5 py-2 rounded-full bg-[#111214] text-white text-xs font-semibold"
+              >
+                {showEmiForm ? "Close" : "+ Add EMI"}
+              </button>
+            </div>
+
+            {showEmiForm && (
+              <form
+                onSubmit={handleSaveEmi}
+                className="bg-white rounded-2xl border-2 border-[#111214] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#111214]">
+                    {editingEmiId ? "Edit EMI Plan" : "Add EMI Plan"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetEmiForm}
+                    className="text-xs text-[#6B7280]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  required
+                  placeholder="EMI title (e.g. iPhone, Laptop)"
+                  value={emiTitle}
+                  onChange={(e) => setEmiTitle(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm outline-none focus:border-[#111214]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    required
+                    min="1"
+                    placeholder="Monthly EMI"
+                    value={emiMonthly}
+                    onChange={(e) => setEmiMonthly(e.target.value)}
+                    className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="1"
+                    placeholder="Total amount (opt)"
+                    value={emiTotal}
+                    onChange={(e) => setEmiTotal(e.target.value)}
+                    className="rounded-xl border border-[#E5E5E0] px-3 py-2 text-sm tabular-nums outline-none focus:border-[#111214]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-[#6B7280] flex flex-col gap-1">
+                    Total Months
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={emiMonths}
+                      onChange={(e) => setEmiMonths(e.target.value)}
+                      className="rounded-xl border border-[#E5E5E0] px-3 py-1.5 text-sm text-[#111214] tabular-nums outline-none"
+                    />
+                  </label>
+                  <label className="text-xs text-[#6B7280] flex flex-col gap-1">
+                    Paid Months
+                    <input
+                      type="number"
+                      min="0"
+                      value={emiPaidMonths}
+                      onChange={(e) => setEmiPaidMonths(e.target.value)}
+                      className="rounded-xl border border-[#E5E5E0] px-3 py-1.5 text-sm text-[#111214] tabular-nums outline-none"
+                    />
+                  </label>
+                </div>
+                {cards.length > 0 && (
+                  <select
+                    value={emiCardId}
+                    onChange={(e) => setEmiCardId(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-sm outline-none focus:border-[#111214]"
+                  >
+                    <option value="">Bank / Auto-debit (No card)</option>
+                    {cards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Linked to {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#111214] text-white text-xs font-semibold"
+                >
+                  {editingEmiId ? "Save Changes" : "Save EMI Plan"}
+                </button>
+              </form>
+            )}
+
+            {emis.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#E5E5E0] p-8 text-center">
+                <p className="text-sm font-medium text-[#111214]">
+                  No EMI plans yet
+                </p>
+                <p className="text-xs text-[#6B7280] mt-1">
+                  Tap + Add EMI to set up your installment plans.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {emis.map((emi) => {
+                  const linked = emi.cardId ? cardNameMap.get(emi.cardId) : undefined;
+                  return (
+                    <div
+                      key={emi.id}
+                      className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-sm font-semibold text-[#111214]">
+                            {emi.title}
+                          </p>
+                          {linked && (
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563]">
+                              {linked}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#6B7280] tabular-nums mt-0.5">
+                          {formatMoney(emi.monthlyAmount, data.currency)}/mo ·{" "}
+                          {emi.paidMonths}/{emi.totalMonths} paid
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditEmi(emi)}
+                          className="px-3 py-1.5 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEmi(emi.id)}
+                          className="text-xs text-[#E11D48] px-1"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-base font-semibold text-[#111214]">
-          Portable JSON &amp; Settings
-        </h2>
-        <p className="text-xs text-[#6B7280]">
-          No database — stored in <code className="font-mono text-[#111214]">data/coinz-data.json</code>
-        </p>
-      </div>
-
-      {/* Sync Status Card */}
-      <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setView("menu")}
+          className="w-8 h-8 rounded-full bg-white border border-[#E5E5E0] flex items-center justify-center text-[#111214]"
+          aria-label="Back to Profile"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
         <div>
-          <p className="text-xs font-medium text-[#6B7280]">File Sync Status</p>
-          <p className="text-sm font-semibold text-[#111214] mt-0.5">
-            {syncState === "synced"
-              ? "Saved to coinz-data.json"
-              : syncState === "saving"
-              ? "Writing JSON..."
-              : syncState === "offline"
-              ? "Offline (cached locally)"
-              : "Loading..."}
-          </p>
+          <h2 className="text-base font-semibold text-[#111214]">
+            JSON Backup &amp; Settings
+          </h2>
+          <p className="text-xs text-[#6B7280]">Profile &gt; JSON &amp; Settings</p>
         </div>
-        <span
-          className={`w-2.5 h-2.5 rounded-full ${
-            syncState === "synced"
-              ? "bg-[#0D9488]"
-              : syncState === "offline"
-              ? "bg-[#D97706]"
-              : "bg-[#9CA3AF]"
-          }`}
-        />
       </div>
 
       {/* Send / Export / Import JSON */}
@@ -185,8 +829,9 @@ export function DataView({
         ) : (
           <p className="text-xs text-[#6B7280] leading-relaxed">
             On iPhone: tap <strong className="text-[#111214]">Share</strong> →{" "}
-            <strong className="text-[#111214]">Add to Home Screen</strong>. On Android
-            Chrome: tap <strong className="text-[#111214]">Menu</strong> →{" "}
+            <strong className="text-[#111214]">Add to Home Screen</strong>. On
+            Android Chrome: tap{" "}
+            <strong className="text-[#111214]">Menu</strong> →{" "}
             <strong className="text-[#111214]">Install App</strong>.
           </p>
         )}
@@ -200,7 +845,8 @@ export function DataView({
             onClick={() => setShowRaw(!showRaw)}
             className="font-semibold text-[#111214]"
           >
-            {showRaw ? "Hide" : "Inspect"} Raw JSON ({data.transactions.length} entries)
+            {showRaw ? "Hide" : "Inspect"} Raw JSON ({data.transactions.length}{" "}
+            entries)
           </button>
           <div className="flex items-center gap-3">
             <button

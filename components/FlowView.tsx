@@ -8,11 +8,10 @@ import {
   shiftPeriodKey,
   summarizeFlow,
 } from "@/lib/calculations";
-import type { CreditCard, CurrencyCode, PeriodMode, Transaction, Trip } from "@/lib/types";
+import type { CreditCard, CurrencyCode, PeriodMode, Transaction } from "@/lib/types";
 
 interface FlowViewProps {
   transactions: Transaction[];
-  trips: Trip[];
   cards: CreditCard[];
   currency: CurrencyCode;
   period: PeriodMode;
@@ -24,7 +23,6 @@ interface FlowViewProps {
 
 export function FlowView({
   transactions,
-  trips,
   cards,
   currency,
   period,
@@ -33,9 +31,7 @@ export function FlowView({
   onAnchorChange,
   onDeleteTx,
 }: FlowViewProps) {
-  const [filter, setFilter] = useState<"all" | "income" | "expense" | "trips">(
-    "all"
-  );
+  const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const periodTxs = filterTransactionsByPeriod(transactions, anchorDate, period);
@@ -44,11 +40,9 @@ export function FlowView({
   const visibleTxs = periodTxs.filter((tx) => {
     if (filter === "income") return tx.type === "income";
     if (filter === "expense") return tx.type === "expense";
-    if (filter === "trips") return Boolean(tx.tripId);
     return true;
   });
 
-  const tripMap = new Map(trips.map((t) => [t.id, t.name]));
   const cardMap = new Map(cards.map((c) => [c.id, c.name]));
 
   return (
@@ -156,7 +150,6 @@ export function FlowView({
             { id: "all", label: `All (${periodTxs.length})` },
             { id: "income", label: "Income" },
             { id: "expense", label: "Expenses" },
-            { id: "trips", label: "Trip Spend" },
           ] as const
         ).map((item) => (
           <button
@@ -185,7 +178,6 @@ export function FlowView({
           </div>
         ) : (
           visibleTxs.map((tx) => {
-            const tripName = tx.tripId ? tripMap.get(tx.tripId) : undefined;
             const cardName = tx.cardId ? cardMap.get(tx.cardId) : undefined;
             const isConfirm = confirmId === tx.id;
 
@@ -199,11 +191,6 @@ export function FlowView({
                     <p className="text-sm font-medium text-[#111214] truncate">
                       {tx.title}
                     </p>
-                    {tripName && (
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] shrink-0">
-                        {tripName}
-                      </span>
-                    )}
                     {cardName && (
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151] shrink-0">
                         {cardName}

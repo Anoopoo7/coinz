@@ -331,14 +331,25 @@ export interface CardStats {
   used: number;
   available: number;
   utilizationPercent: number;
+  effectiveLimit: number;
+  sharedPoolUsed?: number;
   transactions: Transaction[];
+}
+
+export interface SharedLimitPool {
+  groupName: string;
+  limit: number;
+  used: number;
+  available: number;
+  utilizationPercent: number;
+  cardNames: string[];
 }
 
 export function computeCardStats(
   cards: CreditCard[],
   transactions: Transaction[]
-): CardStats[] {
-  return cards.map((card) => {
+): { cardStats: CardStats[]; sharedPools: SharedLimitPool[]; totalLimit: number; totalUsed: number } {
+  const baseStats = cards.map((card) => {
     const cardTxs = transactions
       .filter((t) => t.cardId === card.id)
       .sort((a, b) => b.date.localeCompare(a.date));
@@ -352,18 +363,73 @@ export function computeCardStats(
       .reduce((acc, t) => acc + t.amount, 0);
 
     const used = Math.max(0, (card.initialUsed ?? 0) + charges - payments);
-    const available = card.creditLimit - used;
+    return { card, used, transactions: cardTxs };
+  });
+
+  // Group shared-limit cards (case-insensitive trimmed group name)
+  const poolsMap = new Map<string, { displayName: string; items: typeof baseStats }>();
+  for (const item of baseStats) {
+    const rawGroup = item.card.sharedLimitGroup?.trim();
+    if (!rawGroup) continue;
+    const key = rawGroup.toLowerCase();
+    const existing = poolsMap.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      poolsMap.set(key, { displayName: rawGroup, items: [item] });
+    }
+  }
+
+  const sharedPools: SharedLimitPool[] = [];
+  const poolLookup = new Map<string, SharedLimitPool>();
+
+  for (const [key, { displayName, items }] of poolsMap.entries()) {
+    const limit = Math.max(...items.map((i) => i.card.creditLimit));
+    const used = items.reduce((s, i) => s + i.used, 0);
+    const available = limit - used;
+    const utilizationPercent = limit > 0 ? Math.round((used / limit) * 100) : 0;
+    const pool: SharedLimitPool = {
+      groupName: displayName,
+      limit,
+      used,
+      available,
+      utilizationPercent,
+      cardNames: items.map((i) => i.card.name),
+    };
+    sharedPools.push(pool);
+    poolLookup.set(key, pool);
+  }
+
+  const cardStats: CardStats[] = baseStats.map(({ card, used, transactions: cardTxs }) => {
+    const groupKey = card.sharedLimitGroup?.trim().toLowerCase();
+    const pool = groupKey ? poolLookup.get(groupKey) : undefined;
+    const effectiveLimit = pool ? pool.limit : card.creditLimit;
+    const available = pool ? pool.available : card.creditLimit - used;
     const utilizationPercent =
-      card.creditLimit > 0 ? Math.round((used / card.creditLimit) * 100) : 0;
+      effectiveLimit > 0
+        ? Math.round(((pool ? pool.used : used) / effectiveLimit) * 100)
+        : 0;
 
     return {
       card,
       used,
       available,
       utilizationPercent,
+      effectiveLimit,
+      sharedPoolUsed: pool?.used,
       transactions: cardTxs,
     };
   });
+
+  // Total limit counts each shared pool once + standalone cards
+  const standaloneLimit = baseStats
+    .filter((i) => !i.card.sharedLimitGroup?.trim())
+    .reduce((s, i) => s + i.card.creditLimit, 0);
+  const pooledLimit = sharedPools.reduce((s, p) => s + p.limit, 0);
+  const totalLimit = standaloneLimit + pooledLimit;
+  const totalUsed = baseStats.reduce((s, i) => s + i.used, 0);
+
+  return { cardStats, sharedPools, totalLimit, totalUsed };
 }
 
 export interface EmiStats {

@@ -1,51 +1,17 @@
 {
   "version": 1,
   "currency": "INR",
-  "updatedAt": "2026-12-13T19:31:53.809Z",
+  "updatedAt": "2026-12-13T19:55:35.967Z",
   "transactions": [
     {
       "type": "expense",
-      "amount": 350,
-      "title": "Groceries",
-      "category": "Groceries",
+      "amount": 7000,
+      "title": "Food & Dining",
+      "category": "Food & Dining",
       "date": "2026-12-14",
-      "tripId": "trip-weekend-getaway",
-      "cardId": "card-1797190241714-ih9g",
-      "id": "tx-1797190313794-bmi2",
-      "createdAt": "2026-12-13T19:31:53.794Z"
-    },
-    {
-      "id": "tx-1797190301517-2pe4",
-      "type": "expense",
-      "amount": 1000,
-      "title": "SBI Bill Payment",
-      "category": "Bills & Utilities",
-      "date": "2026-12-14",
-      "cardId": "card-1797190241714-ih9g",
-      "isCardPayment": true,
-      "createdAt": "2026-12-13T19:31:41.517Z"
-    },
-    {
-      "id": "tx-1797190120423-usw8",
-      "type": "expense",
-      "amount": 5000,
-      "title": "Axis Bill Payment",
-      "category": "Bills & Utilities",
-      "date": "2026-12-14",
-      "cardId": "card-1797190091954-wr50",
-      "isCardPayment": true,
-      "createdAt": "2026-12-13T19:28:40.423Z"
-    },
-    {
-      "id": "tx-1797190105501-gbdy",
-      "type": "expense",
-      "amount": 2000,
-      "title": "Axis Bill Payment",
-      "category": "Bills & Utilities",
-      "date": "2026-12-14",
-      "cardId": "card-1797190091954-wr50",
-      "isCardPayment": true,
-      "createdAt": "2026-12-13T19:28:25.501Z"
+      "cardId": "card-1797191650319-59jc",
+      "id": "tx-1797191735948-dgya",
+      "createdAt": "2026-12-13T19:55:35.948Z"
     },
     {
       "id": "tx-1",
@@ -55,7 +21,7 @@
       "category": "Salary",
       "date": "2026-12-01",
       "note": "Primary salary credit",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-2",
@@ -65,7 +31,7 @@
       "category": "Freelance",
       "date": "2026-12-08",
       "note": "Landing page sprint",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-3",
@@ -74,7 +40,34 @@
       "title": "Apartment Rent",
       "category": "Rent & Housing",
       "date": "2026-12-02",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
+    },
+    {
+      "id": "tx-4",
+      "type": "expense",
+      "amount": 2450,
+      "title": "Weekly Groceries",
+      "category": "Groceries",
+      "date": "2026-12-12",
+      "createdAt": "2026-12-13T19:42:22.232Z"
+    },
+    {
+      "id": "tx-5",
+      "type": "expense",
+      "amount": 640,
+      "title": "Lunch & Coffee",
+      "category": "Food & Dining",
+      "date": "2026-12-14",
+      "createdAt": "2026-12-13T19:42:22.232Z"
+    },
+    {
+      "id": "tx-6",
+      "type": "expense",
+      "amount": 320,
+      "title": "Metro & Auto",
+      "category": "Transport",
+      "date": "2026-12-14",
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-7",
@@ -84,7 +77,17 @@
       "category": "Travel",
       "date": "2026-12-09",
       "tripId": "trip-weekend-getaway",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
+    },
+    {
+      "id": "tx-8",
+      "type": "expense",
+      "amount": 2900,
+      "title": "Fuel & Tolls",
+      "category": "Transport",
+      "date": "2026-12-10",
+      "tripId": "trip-weekend-getaway",
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-9",
@@ -94,7 +97,7 @@
       "category": "Food & Dining",
       "date": "2026-12-10",
       "tripId": "trip-weekend-getaway",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-10",
@@ -103,7 +106,7 @@
       "title": "Monthly Salary",
       "category": "Salary",
       "date": "2026-11-01",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-11",
@@ -112,7 +115,7 @@
       "title": "Last Month Living & Bills",
       "category": "Bills & Utilities",
       "date": "2026-11-12",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-12",
@@ -121,7 +124,7 @@
       "title": "Monthly Salary",
       "category": "Salary",
       "date": "2026-10-01",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     },
     {
       "id": "tx-13",
@@ -130,7 +133,7 @@
       "title": "Monthly Expenses",
       "category": "Rent & Housing",
       "date": "2026-10-10",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     }
   ],
   "trips": [
@@ -143,7 +146,7 @@
       "endDate": "2026-12-11",
       "status": "active",
       "notes": "Coffee estate stay, fuel & food",
-      "createdAt": "2026-12-13T19:21:04.852Z"
+      "createdAt": "2026-12-13T19:42:22.232Z"
     }
   ],
   "budgets": [
@@ -175,23 +178,26 @@
   ],
   "cards": [
     {
-      "name": "SBI",
-      "last4": "9900",
-      "creditLimit": 60000,
-      "initialUsed": 2000,
-      "billingDay": 15,
-      "dueDay": 5,
-      "id": "card-1797190241714-ih9g",
-      "createdAt": "2026-12-13T19:30:41.714Z"
-    },
-    {
-      "name": "Axis",
-      "creditLimit": 10000,
+      "name": "AXIS",
+      "last4": "7789",
+      "creditLimit": 9000,
+      "sharedLimitGroup": "SBI-LIMITS",
       "initialUsed": 0,
       "billingDay": 15,
       "dueDay": 5,
-      "id": "card-1797190091954-wr50",
-      "createdAt": "2026-12-13T19:28:11.954Z"
+      "id": "card-1797191678078-7lly",
+      "createdAt": "2026-12-13T19:54:38.078Z"
+    },
+    {
+      "name": "AXIS",
+      "last4": "9090",
+      "creditLimit": 50000,
+      "sharedLimitGroup": "SBI-LIMITS",
+      "initialUsed": 670,
+      "billingDay": 15,
+      "dueDay": 5,
+      "id": "card-1797191650319-59jc",
+      "createdAt": "2026-12-13T19:54:10.319Z"
     }
   ],
   "emis": []

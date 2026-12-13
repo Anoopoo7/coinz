@@ -59,6 +59,7 @@ export interface CreditCard {
   name: string;
   last4?: string;
   creditLimit: number;
+  sharedLimitGroup?: string;
   billingDay: number;
   dueDay: number;
   initialUsed?: number;

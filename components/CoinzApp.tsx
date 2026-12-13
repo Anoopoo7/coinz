@@ -10,9 +10,8 @@ import { CardsView } from "./CardsView";
 import { DataView } from "./DataView";
 import { FlowView } from "./FlowView";
 import { QuickAddSheet } from "./QuickAddSheet";
-import { TripsView } from "./TripsView";
 
-type TabId = "flow" | "charts" | "cards" | "trips" | "budgets" | "data";
+type TabId = "flow" | "charts" | "cards" | "budgets" | "data";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -25,9 +24,6 @@ export function CoinzApp() {
     syncState,
     addTransaction,
     deleteTransaction,
-    addTrip,
-    toggleTripStatus,
-    deleteTrip,
     upsertBudget,
     deleteBudget,
     addCard,
@@ -35,6 +31,7 @@ export function CoinzApp() {
     deleteCard,
     payCardBill,
     addEmi,
+    updateEmi,
     payNextEmi,
     deleteEmi,
     setCurrency,
@@ -47,9 +44,6 @@ export function CoinzApp() {
   const [period, setPeriod] = useState<PeriodMode>("month");
   const [anchorDate, setAnchorDate] = useState<string | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [defaultTripId, setDefaultTripId] = useState<string | undefined>(
-    undefined
-  );
   const [defaultCardId, setDefaultCardId] = useState<string | undefined>(
     undefined
   );
@@ -59,11 +53,37 @@ export function CoinzApp() {
   const effectiveAnchor = anchorDate ?? (data ? getTodayKey() : "2026-01-01");
 
   useEffect(() => {
+    const pwaDisabled =
+      process.env.NEXT_PUBLIC_DISABLE_PWA === "true" ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.NEXT_PUBLIC_ENABLE_PWA !== "true");
+
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // ignore SW registration failure in unsupported contexts
-      });
+      if (pwaDisabled) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => {});
+        if ("caches" in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((k) => k.startsWith("coinz-"))
+                  .map((k) => caches.delete(k))
+              )
+            )
+            .catch(() => {});
+        }
+      } else {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          // ignore SW registration failure in unsupported contexts
+        });
+      }
     }
+
+    if (pwaDisabled) return;
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -81,8 +101,7 @@ export function CoinzApp() {
     setInstallPrompt(null);
   }
 
-  function openQuickAdd(opts?: { tripId?: string; cardId?: string }) {
-    setDefaultTripId(opts?.tripId);
+  function openQuickAdd(opts?: { cardId?: string }) {
     setDefaultCardId(opts?.cardId);
     setQuickAddOpen(true);
   }
@@ -100,8 +119,8 @@ export function CoinzApp() {
 
         <button
           type="button"
-          onClick={() => setTab("data")}
-          className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B7280] bg-white border border-[#E5E5E0] px-2.5 py-1 rounded-full"
+          onClick={() => setTab(tab === "data" ? "flow" : "data")}
+          className="flex items-center gap-1.5 text-[11px] font-medium text-[#111214] bg-white border border-[#E5E5E0] px-3 py-1.5 rounded-full"
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
@@ -112,13 +131,7 @@ export function CoinzApp() {
                 : "bg-[#9CA3AF]"
             }`}
           />
-          {syncState === "synced"
-            ? "JSON Synced"
-            : syncState === "saving"
-            ? "Saving..."
-            : syncState === "offline"
-            ? "Offline"
-            : "Loading"}
+          {tab === "data" ? "Back" : "Profile"}
         </button>
       </header>
 
@@ -135,7 +148,6 @@ export function CoinzApp() {
             {tab === "flow" && (
               <FlowView
                 transactions={data.transactions}
-                trips={data.trips}
                 cards={data.cards ?? []}
                 currency={data.currency}
                 period={period}
@@ -161,25 +173,9 @@ export function CoinzApp() {
                 emis={data.emis ?? []}
                 transactions={data.transactions}
                 currency={data.currency}
-                onAddCard={addCard}
-                onUpdateCard={updateCard}
-                onDeleteCard={deleteCard}
                 onPayCardBill={payCardBill}
                 onLogCardSpend={(cardId) => openQuickAdd({ cardId })}
-                onAddEmi={addEmi}
                 onPayNextEmi={payNextEmi}
-                onDeleteEmi={deleteEmi}
-              />
-            )}
-            {tab === "trips" && (
-              <TripsView
-                trips={data.trips}
-                transactions={data.transactions}
-                currency={data.currency}
-                onAddTrip={addTrip}
-                onToggleTripStatus={toggleTripStatus}
-                onDeleteTrip={deleteTrip}
-                onLogTripExpense={(tripId) => openQuickAdd({ tripId })}
               />
             )}
             {tab === "budgets" && (
@@ -203,6 +199,12 @@ export function CoinzApp() {
                 onImportJson={importJsonData}
                 onClearAll={clearAllData}
                 onLoadSample={loadSampleData}
+                onAddCard={addCard}
+                onUpdateCard={updateCard}
+                onDeleteCard={deleteCard}
+                onAddEmi={addEmi}
+                onUpdateEmi={updateEmi}
+                onDeleteEmi={deleteEmi}
               />
             )}
           </>
@@ -265,21 +267,22 @@ export function CoinzApp() {
                 ),
               },
               {
-                id: "trips",
-                label: "Trips",
-                icon: (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-                  </svg>
-                ),
-              },
-              {
                 id: "budgets",
                 label: "Budgets",
                 icon: (
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="9" />
                     <path d="M12 7v5l3 2" />
+                  </svg>
+                ),
+              },
+              {
+                id: "data",
+                label: "Profile",
+                icon: (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
                   </svg>
                 ),
               },
@@ -306,14 +309,12 @@ export function CoinzApp() {
       {/* Quick Add Bottom Sheet */}
       {data && (
         <QuickAddSheet
-          key={`${quickAddOpen}-${defaultTripId ?? "none"}-${defaultCardId ?? "none"}`}
+          key={`${quickAddOpen}-${defaultCardId ?? "none"}`}
           open={quickAddOpen}
           onClose={() => setQuickAddOpen(false)}
           onAdd={addTransaction}
           currency={data.currency}
-          trips={data.trips}
           cards={data.cards ?? []}
-          defaultTripId={defaultTripId}
           defaultCardId={defaultCardId}
         />
       )}
