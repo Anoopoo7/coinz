@@ -111,6 +111,31 @@ export interface Trip {
   createdAt: string;
 }
 
+export const FIXED_EXPENSE_CATEGORIES = [
+  "Home Loan",
+  "Car Loan",
+  "Personal Loan",
+  "Chitti",
+  "SIP / Investment",
+  "Rent",
+  "Insurance",
+  "Subscription",
+  "Other Fixed",
+] as const;
+
+export interface FixedExpense {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  debitDay: number;
+  accountId?: string;
+  lastPaidMonth?: string; // YYYY-MM
+  lastPaidDate?: string; // YYYY-MM-DD
+  active: boolean;
+  createdAt: string;
+}
+
 export interface Budget {
   id: string;
   category: string; // "Overall Monthly" or an ExpenseCategory
@@ -127,4 +152,5 @@ export interface CoinzData {
   accounts: BankAccount[];
   cards: CreditCard[];
   emis: EmiPlan[];
+  fixedExpenses: FixedExpense[];
 }

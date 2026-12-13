@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SelectSheet } from "./SelectSheet";
 import {
   computeAccountStats,
   computeCardStats,
@@ -46,6 +47,7 @@ export function CardsView({
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState<string>("");
+  const [payAccountError, setPayAccountError] = useState(false);
   const [generatingCardId, setGeneratingCardId] = useState<string | null>(null);
   const [genBillAmount, setGenBillAmount] = useState("");
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
@@ -265,6 +267,7 @@ export function CardsView({
                             onClick={() => {
                               setGeneratingCardId(null);
                               setPayingCardId(isPaying ? null : card.id);
+                              setPayAccountError(false);
                               setPayAccountId(
                                 accounts.length === 1 ? accounts[0].id : ""
                               );
@@ -391,34 +394,47 @@ export function CardsView({
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
+                            if (accounts.length > 1 && !payAccountId) {
+                              setPayAccountError(true);
+                              return;
+                            }
                             const num = parseFloat(payAmount);
                             if (!Number.isFinite(num) || num <= 0) return;
                             onPayCardBill(card, num, payAccountId || undefined);
                             setPayingCardId(null);
                             setPayAmount("");
+                            setPayAccountError(false);
                           }}
                           className="space-y-2 pt-2 border-t border-[#F1F1EC]"
                         >
                           {accounts.length > 0 && (
-                            <select
-                              required={accounts.length > 1}
-                              value={payAccountId}
-                              onChange={(e) => setPayAccountId(e.target.value)}
-                              className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-xs outline-none focus:border-[#111214]"
-                            >
-                              <option value="">
-                                {accounts.length > 1
+                            <SelectSheet
+                              compact
+                              hasError={payAccountError}
+                              title="Pay From Account"
+                              placeholder={
+                                accounts.length > 1
                                   ? "Select account to pay from..."
-                                  : "Pay from Cash / Unassigned"}
-                              </option>
-                              {accountStats.map(({ account, balance }) => (
-                                <option key={account.id} value={account.id}>
-                                  {account.name}
-                                  {account.last4 ? ` •••• ${account.last4}` : ""} (
-                                  {formatMoney(balance, currency)})
-                                </option>
-                              ))}
-                            </select>
+                                  : "Pay from Cash / Unassigned"
+                              }
+                              value={payAccountId}
+                              onChange={(val) => {
+                                setPayAccountId(val);
+                                setPayAccountError(false);
+                              }}
+                              options={[
+                                ...(accounts.length === 1
+                                  ? [{ value: "", label: "Cash / Unassigned" }]
+                                  : []),
+                                ...accountStats.map(({ account, balance }) => ({
+                                  value: account.id,
+                                  label: `${account.name}${
+                                    account.last4 ? ` •••• ${account.last4}` : ""
+                                  }`,
+                                  subLabel: formatMoney(balance, currency),
+                                })),
+                              ]}
+                            />
                           )}
                           <div className="flex items-center gap-2">
                             <input

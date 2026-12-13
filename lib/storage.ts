@@ -27,6 +27,9 @@ export async function readCoinzData(): Promise<CoinzData> {
         accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
         cards: Array.isArray(parsed.cards) ? parsed.cards : [],
         emis: Array.isArray(parsed.emis) ? parsed.emis : [],
+        fixedExpenses: Array.isArray(parsed.fixedExpenses)
+          ? parsed.fixedExpenses
+          : [],
       };
     }
   } catch {
@@ -50,6 +53,7 @@ export async function writeCoinzData(data: CoinzData): Promise<CoinzData> {
     accounts: data.accounts ?? [],
     cards: data.cards ?? [],
     emis: data.emis ?? [],
+    fixedExpenses: data.fixedExpenses ?? [],
   };
 
   const tmpFile = path.join(DATA_DIR, `coinz-data.${Date.now()}.tmp`);

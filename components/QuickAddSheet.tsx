@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { getTodayKey } from "@/lib/calculations";
+import { SelectSheet, type SelectOption } from "./SelectSheet";
 import {
   CURRENCY_CONFIG,
   EXPENSE_CATEGORIES,
@@ -210,33 +211,29 @@ export function QuickAddSheet({
               <p className="text-[11px] font-medium text-[#6B7280] uppercase tracking-wider mb-1.5">
                 {type === "income" ? "Deposit To" : "Paid Via"}
               </p>
-              <select
+              <SelectSheet
                 value={sourceKey}
-                onChange={(e) => setSourceKey(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#111214]"
-              >
-                <option value="">Cash / Unassigned</option>
-                {accounts.length > 0 && (
-                  <optgroup label="Bank Accounts">
-                    {accounts.map((a) => (
-                      <option key={a.id} value={`acc:${a.id}`}>
-                        {a.name}
-                        {a.last4 ? ` •••• ${a.last4}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {type === "expense" && cards.length > 0 && (
-                  <optgroup label="Credit Cards">
-                    {cards.map((c) => (
-                      <option key={c.id} value={`card:${c.id}`}>
-                        {c.name}
-                        {c.last4 ? ` •••• ${c.last4}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
+                onChange={setSourceKey}
+                title={type === "income" ? "Deposit To" : "Paid Via"}
+                placeholder="Cash / Unassigned"
+                options={[
+                  { value: "", label: "Cash / Unassigned" },
+                  ...accounts.map<SelectOption>((a) => ({
+                    value: `acc:${a.id}`,
+                    label: a.name,
+                    subLabel: a.last4 ? `•••• ${a.last4}` : undefined,
+                    group: "Bank Accounts",
+                  })),
+                  ...(type === "expense"
+                    ? cards.map<SelectOption>((c) => ({
+                        value: `card:${c.id}`,
+                        label: c.name,
+                        subLabel: c.last4 ? `•••• ${c.last4}` : undefined,
+                        group: "Credit Cards",
+                      }))
+                    : []),
+                ]}
+              />
             </div>
           )}
 

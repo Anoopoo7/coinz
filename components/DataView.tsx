@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FixedExpensesView } from "./FixedExpensesView";
+import { SelectSheet } from "./SelectSheet";
 import {
   computeAccountStats,
   formatMoney,
@@ -13,6 +15,7 @@ import {
   type CreditCard,
   type CurrencyCode,
   type EmiPlan,
+  type FixedExpense,
 } from "@/lib/types";
 import type { SyncState } from "@/lib/useCoinzStore";
 
@@ -34,7 +37,11 @@ interface DataViewProps {
   onAddEmi: (emi: Omit<EmiPlan, "id" | "createdAt">) => void;
   onUpdateEmi: (id: string, emi: Omit<EmiPlan, "id" | "createdAt">) => void;
   onDeleteEmi: (id: string) => void;
-  initialView?: "menu" | "accounts" | "cards" | "json";
+  onAddFixed: (item: Omit<FixedExpense, "id" | "createdAt">) => void;
+  onUpdateFixed: (id: string, item: Omit<FixedExpense, "id" | "createdAt">) => void;
+  onDeleteFixed: (id: string) => void;
+  onPayFixed: (item: FixedExpense) => void;
+  initialView?: "menu" | "accounts" | "cards" | "fixed" | "json";
 }
 
 export function DataView({
@@ -55,10 +62,14 @@ export function DataView({
   onAddEmi,
   onUpdateEmi,
   onDeleteEmi,
+  onAddFixed,
+  onUpdateFixed,
+  onDeleteFixed,
+  onPayFixed,
   initialView = "menu",
 }: DataViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<"menu" | "accounts" | "cards" | "json">(
+  const [view, setView] = useState<"menu" | "accounts" | "cards" | "fixed" | "json">(
     initialView
   );
   const [manageTab, setManageTab] = useState<"cards" | "emis">("cards");
@@ -100,6 +111,10 @@ export function DataView({
   );
   const cards = data.cards ?? [];
   const emis = data.emis ?? [];
+  const fixedExpenses = data.fixedExpenses ?? [];
+  const totalFixedMonthly = fixedExpenses
+    .filter((f) => f.active)
+    .reduce((s, f) => s + f.amount, 0);
   const existingGroups = Array.from(
     new Set(
       cards
@@ -358,6 +373,34 @@ export function DataView({
 
           <button
             type="button"
+            onClick={() => setView("fixed")}
+            className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-[#F6F6F3] flex items-center justify-center text-[#111214]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                  <line x1="16" x2="16" y1="2" y2="6" />
+                  <line x1="8" x2="8" y1="2" y2="6" />
+                  <line x1="3" x2="21" y1="10" y2="10" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#111214]">
+                  Fixed Expenses
+                </p>
+                <p className="text-xs text-[#6B7280] tabular-nums">
+                  {fixedExpenses.length} items · {formatMoney(totalFixedMonthly, data.currency)}/mo
+                </p>
+              </div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setView("json")}
             className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
           >
@@ -558,6 +601,21 @@ export function DataView({
           </div>
         )}
       </div>
+    );
+  }
+
+  if (view === "fixed") {
+    return (
+      <FixedExpensesView
+        fixedExpenses={fixedExpenses}
+        accounts={accounts}
+        currency={data.currency}
+        onBack={() => setView("menu")}
+        onAdd={onAddFixed}
+        onUpdate={onUpdateFixed}
+        onDelete={onDeleteFixed}
+        onPayMonth={onPayFixed}
+      />
     );
   }
 
@@ -884,18 +942,20 @@ export function DataView({
                   </label>
                 </div>
                 {cards.length > 0 && (
-                  <select
+                  <SelectSheet
                     value={emiCardId}
-                    onChange={(e) => setEmiCardId(e.target.value)}
-                    className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-sm outline-none focus:border-[#111214]"
-                  >
-                    <option value="">Bank / Auto-debit (No card)</option>
-                    {cards.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        Linked to {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setEmiCardId}
+                    title="Linked Card"
+                    placeholder="Bank / Auto-debit (No card)"
+                    options={[
+                      { value: "", label: "Bank / Auto-debit (No card)" },
+                      ...cards.map((c) => ({
+                        value: c.id,
+                        label: `Linked to ${c.name}`,
+                        subLabel: c.last4 ? `•••• ${c.last4}` : undefined,
+                      })),
+                    ]}
+                  />
                 )}
                 <button
                   type="submit"
@@ -1037,17 +1097,17 @@ export function DataView({
         <label className="block text-xs font-medium text-[#6B7280] uppercase tracking-wider">
           Currency
         </label>
-        <select
+        <SelectSheet
           value={data.currency}
-          onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)}
-          className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-[#111214]"
-        >
-          {(Object.keys(CURRENCY_CONFIG) as CurrencyCode[]).map((code) => (
-            <option key={code} value={code}>
-              {CURRENCY_CONFIG[code].label}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onCurrencyChange(val as CurrencyCode)}
+          title="Select Currency"
+          options={(Object.keys(CURRENCY_CONFIG) as CurrencyCode[]).map(
+            (code) => ({
+              value: code,
+              label: CURRENCY_CONFIG[code].label,
+            })
+          )}
+        />
       </div>
 
       {/* PWA Install */}

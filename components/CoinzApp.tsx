@@ -38,6 +38,10 @@ export function CoinzApp() {
     updateEmi,
     deleteEmi,
     convertTxToEmi,
+    addFixedExpense,
+    updateFixedExpense,
+    deleteFixedExpense,
+    payFixedExpense,
     setCurrency,
     importJsonData,
     clearAllData,
@@ -215,6 +219,10 @@ export function CoinzApp() {
                 onAddEmi={addEmi}
                 onUpdateEmi={updateEmi}
                 onDeleteEmi={deleteEmi}
+                onAddFixed={addFixedExpense}
+                onUpdateFixed={updateFixedExpense}
+                onDeleteFixed={deleteFixedExpense}
+                onPayFixed={payFixedExpense}
               />
             )}
           </>

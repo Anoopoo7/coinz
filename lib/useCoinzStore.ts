@@ -10,6 +10,7 @@ import type {
   CreditCard,
   CurrencyCode,
   EmiPlan,
+  FixedExpense,
   Transaction,
   Trip,
 } from "./types";
@@ -63,6 +64,7 @@ export function useCoinzStore() {
       accounts: next.accounts ?? [],
       cards: next.cards ?? [],
       emis: next.emis ?? [],
+      fixedExpenses: next.fixedExpenses ?? [],
       updatedAt: new Date().toISOString(),
     };
     setData(stamped);
@@ -461,6 +463,78 @@ export function useCoinzStore() {
     [data, persist]
   );
 
+  const addFixedExpense = useCallback(
+    (input: Omit<FixedExpense, "id" | "createdAt">) => {
+      if (!data) return;
+      const item: FixedExpense = {
+        ...input,
+        id: `fix-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        fixedExpenses: [item, ...(data.fixedExpenses ?? [])],
+      });
+    },
+    [data, persist]
+  );
+
+  const updateFixedExpense = useCallback(
+    (id: string, updates: Omit<FixedExpense, "id" | "createdAt">) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        fixedExpenses: (data.fixedExpenses ?? []).map((f) =>
+          f.id === id ? { ...f, ...updates } : f
+        ),
+      });
+    },
+    [data, persist]
+  );
+
+  const deleteFixedExpense = useCallback(
+    (id: string) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        fixedExpenses: (data.fixedExpenses ?? []).filter((f) => f.id !== id),
+      });
+    },
+    [data, persist]
+  );
+
+  const payFixedExpense = useCallback(
+    (fixed: FixedExpense) => {
+      if (!data) return;
+      const todayKey = getTodayKey();
+      const monthKey = todayKey.slice(0, 7);
+      if (fixed.lastPaidMonth === monthKey) return;
+
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "expense",
+        amount: fixed.amount,
+        title: fixed.title,
+        category: "Bills & Utilities",
+        date: todayKey,
+        accountId: fixed.accountId || undefined,
+        note: `Fixed · ${fixed.category}`,
+        createdAt: new Date().toISOString(),
+      };
+
+      void persist({
+        ...data,
+        fixedExpenses: (data.fixedExpenses ?? []).map((f) =>
+          f.id === fixed.id
+            ? { ...f, lastPaidMonth: monthKey, lastPaidDate: todayKey }
+            : f
+        ),
+        transactions: [newTx, ...data.transactions],
+      });
+    },
+    [data, persist]
+  );
+
   const setCurrency = useCallback(
     (currency: CurrencyCode) => {
       if (!data) return;
@@ -522,6 +596,10 @@ export function useCoinzStore() {
     payNextEmi,
     deleteEmi,
     convertTxToEmi,
+    addFixedExpense,
+    updateFixedExpense,
+    deleteFixedExpense,
+    payFixedExpense,
     setCurrency,
     importJsonData,
     clearAllData,

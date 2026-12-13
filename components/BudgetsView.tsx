@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SelectSheet } from "./SelectSheet";
 import {
   computeBudgetStatuses,
   formatMoney,
@@ -97,18 +98,15 @@ export function BudgetsView({
           onSubmit={handleSave}
           className="bg-white rounded-2xl border border-[#E5E5E0] p-4 space-y-3"
         >
-          <select
+          <SelectSheet
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#111214]"
-          >
-            <option value="Overall Monthly">Overall Monthly</option>
-            {EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            onChange={setCategory}
+            title="Budget Category"
+            options={[
+              { value: "Overall Monthly", label: "Overall Monthly" },
+              ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c })),
+            ]}
+          />
           <input
             type="number"
             inputMode="decimal"

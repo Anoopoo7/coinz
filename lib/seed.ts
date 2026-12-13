@@ -34,6 +34,7 @@ export function createEmptyData(currency: CoinzData["currency"] = "INR"): CoinzD
     accounts: [],
     cards: [],
     emis: [],
+    fixedExpenses: [],
   };
 }
 
@@ -55,6 +56,7 @@ export function createStarterData(): CoinzData {
         createdAt: nowIso,
       },
     ],
+    fixedExpenses: [],
     cards: [
       {
         id: cardId,

@@ -1,8 +1,41 @@
 {
   "version": 1,
   "currency": "INR",
-  "updatedAt": "2026-12-13T20:33:22.963Z",
+  "updatedAt": "2026-12-13T20:43:47.583Z",
   "transactions": [
+    {
+      "id": "tx-1797194613609-dugp",
+      "type": "expense",
+      "amount": 3000,
+      "title": "home loan",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "accountId": "acc-1797193674842-uk6l",
+      "note": "Fixed · Subscription",
+      "createdAt": "2026-12-13T20:43:33.609Z"
+    },
+    {
+      "id": "tx-1797194612329-69x6",
+      "type": "expense",
+      "amount": 5000,
+      "title": "SIP",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "accountId": "acc-1797193674842-uk6l",
+      "note": "Fixed · SIP / Investment",
+      "createdAt": "2026-12-13T20:43:32.329Z"
+    },
+    {
+      "id": "tx-1797194495420-v8w7",
+      "type": "expense",
+      "amount": 1000,
+      "title": "SIP",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "accountId": "acc-1797193674842-uk6l",
+      "note": "Fixed · SIP / Investment",
+      "createdAt": "2026-12-13T20:41:35.420Z"
+    },
     {
       "type": "income",
       "amount": 700,
@@ -283,6 +316,32 @@
       "createdAt": "2026-12-13T20:16:13.626Z",
       "lastPaidDate": "2026-12-14",
       "lastPaidMonth": "2026-12"
+    }
+  ],
+  "fixedExpenses": [
+    {
+      "title": "SIP",
+      "category": "SIP / Investment",
+      "amount": 5000,
+      "debitDay": 11,
+      "accountId": "acc-1797193605825-7wjb",
+      "active": true,
+      "id": "fix-1797194609313-3rer",
+      "createdAt": "2026-12-13T20:43:29.313Z",
+      "lastPaidMonth": "2026-12",
+      "lastPaidDate": "2026-12-14"
+    },
+    {
+      "title": "home loan",
+      "category": "Subscription",
+      "amount": 3000,
+      "debitDay": 7,
+      "accountId": "acc-1797193674842-uk6l",
+      "active": true,
+      "id": "fix-1797194569783-4tfv",
+      "createdAt": "2026-12-13T20:42:49.783Z",
+      "lastPaidMonth": "2026-12",
+      "lastPaidDate": "2026-12-14"
     }
   ]
 }
