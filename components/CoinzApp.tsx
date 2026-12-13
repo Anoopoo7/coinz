@@ -71,7 +71,7 @@ export function CoinzApp() {
         navigator.serviceWorker
           .getRegistrations()
           .then((regs) => Promise.all(regs.map((r) => r.unregister())))
-          .catch(() => {});
+          .catch(() => { });
         if ("caches" in window) {
           caches
             .keys()
@@ -82,7 +82,7 @@ export function CoinzApp() {
                   .map((k) => caches.delete(k))
               )
             )
-            .catch(() => {});
+            .catch(() => { });
         }
       } else {
         navigator.serviceWorker.register("/sw.js").catch(() => {
@@ -117,30 +117,13 @@ export function CoinzApp() {
   return (
     <div className="w-full max-w-[430px] min-h-[100dvh] bg-[#F6F6F3] sm:border-x sm:border-[#E2E2DC] flex flex-col relative">
       {/* Minimal Header */}
-      <header className="sticky top-0 z-20 bg-[#F6F6F3]/90 backdrop-blur-md px-5 pt-4 pb-3 flex items-center justify-between border-b border-[#EAEAE4]">
+      <header className="sticky top-0 z-20 bg-[#F6F6F3]/90 backdrop-blur-md px-5 pt-safe pb-3 flex items-center justify-between border-b border-[#EAEAE4]">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-[#111214] ring-2 ring-[#10B981]/30" />
           <h1 className="text-base font-semibold tracking-tight text-[#111214]">
             Coinz
           </h1>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setTab(tab === "data" ? "flow" : "data")}
-          className="flex items-center gap-1.5 text-[11px] font-medium text-[#111214] bg-white border border-[#E5E5E0] px-3 py-1.5 rounded-full"
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              syncState === "synced"
-                ? "bg-[#0D9488]"
-                : syncState === "offline"
-                ? "bg-[#D97706]"
-                : "bg-[#9CA3AF]"
-            }`}
-          />
-          {tab === "data" ? "Back" : "Profile"}
-        </button>
       </header>
 
       {/* Main Scrollable Content */}
@@ -312,9 +295,8 @@ export function CoinzApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium transition-colors ${
-                  active ? "text-[#111214]" : "text-[#9CA3AF]"
-                }`}
+                className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium transition-colors ${active ? "text-[#111214]" : "text-[#9CA3AF]"
+                  }`}
               >
                 {item.icon}
                 <span>{item.label}</span>

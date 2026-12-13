@@ -1,8 +1,18 @@
 {
   "version": 1,
   "currency": "INR",
-  "updatedAt": "2026-12-13T20:43:47.583Z",
+  "updatedAt": "2026-12-13T20:53:03.121Z",
   "transactions": [
+    {
+      "type": "expense",
+      "amount": 90,
+      "title": "Food & Dining",
+      "category": "Food & Dining",
+      "date": "2026-12-14",
+      "cardId": "card-primary",
+      "id": "tx-1797195183103-sekj",
+      "createdAt": "2026-12-13T20:53:03.103Z"
+    },
     {
       "id": "tx-1797194613609-dugp",
       "type": "expense",

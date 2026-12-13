@@ -27,6 +27,10 @@
   scrollbar-width: none;
 }
 
+.pt-safe {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.85rem);
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
