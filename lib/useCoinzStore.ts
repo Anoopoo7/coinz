@@ -1,8 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getTodayKey } from "./calculations";
 import { createEmptyData, createStarterData } from "./seed";
-import type { Budget, CoinzData, CurrencyCode, Transaction, Trip } from "./types";
+import type {
+  Budget,
+  CoinzData,
+  CreditCard,
+  CurrencyCode,
+  EmiPlan,
+  Transaction,
+  Trip,
+} from "./types";
 
 const LOCAL_CACHE_KEY = "coinz_data_cache_v1";
 
@@ -50,6 +59,8 @@ export function useCoinzStore() {
   const persist = useCallback(async (next: CoinzData) => {
     const stamped: CoinzData = {
       ...next,
+      cards: next.cards ?? [],
+      emis: next.emis ?? [],
       updatedAt: new Date().toISOString(),
     };
     setData(stamped);
@@ -183,6 +194,124 @@ export function useCoinzStore() {
     [data, persist]
   );
 
+  const addCard = useCallback(
+    (input: Omit<CreditCard, "id" | "createdAt">) => {
+      if (!data) return;
+      const newCard: CreditCard = {
+        ...input,
+        id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        cards: [newCard, ...(data.cards ?? [])],
+      });
+    },
+    [data, persist]
+  );
+
+  const updateCard = useCallback(
+    (id: string, updates: Omit<CreditCard, "id" | "createdAt">) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        cards: (data.cards ?? []).map((c) =>
+          c.id === id ? { ...c, ...updates } : c
+        ),
+      });
+    },
+    [data, persist]
+  );
+
+  const deleteCard = useCallback(
+    (id: string) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        cards: (data.cards ?? []).filter((c) => c.id !== id),
+        transactions: data.transactions.map((tx) =>
+          tx.cardId === id ? { ...tx, cardId: undefined } : tx
+        ),
+      });
+    },
+    [data, persist]
+  );
+
+  const payCardBill = useCallback(
+    (card: CreditCard, amount: number) => {
+      if (!data || amount <= 0) return;
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "expense",
+        amount,
+        title: `${card.name} Bill Payment`,
+        category: "Bills & Utilities",
+        date: getTodayKey(),
+        cardId: card.id,
+        isCardPayment: true,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        transactions: [newTx, ...data.transactions],
+      });
+    },
+    [data, persist]
+  );
+
+  const addEmi = useCallback(
+    (input: Omit<EmiPlan, "id" | "createdAt">) => {
+      if (!data) return;
+      const newEmi: EmiPlan = {
+        ...input,
+        id: `emi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        emis: [newEmi, ...(data.emis ?? [])],
+      });
+    },
+    [data, persist]
+  );
+
+  const payNextEmi = useCallback(
+    (emi: EmiPlan) => {
+      if (!data || emi.paidMonths >= emi.totalMonths) return;
+      const nextPaid = emi.paidMonths + 1;
+      const newTx: Transaction = {
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: "expense",
+        amount: emi.monthlyAmount,
+        title: `${emi.title} (${nextPaid}/${emi.totalMonths})`,
+        category: "Bills & Utilities",
+        date: getTodayKey(),
+        emiId: emi.id,
+        cardId: emi.cardId,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({
+        ...data,
+        emis: (data.emis ?? []).map((item) =>
+          item.id === emi.id ? { ...item, paidMonths: nextPaid } : item
+        ),
+        transactions: [newTx, ...data.transactions],
+      });
+    },
+    [data, persist]
+  );
+
+  const deleteEmi = useCallback(
+    (id: string) => {
+      if (!data) return;
+      void persist({
+        ...data,
+        emis: (data.emis ?? []).filter((e) => e.id !== id),
+      });
+    },
+    [data, persist]
+  );
+
   const setCurrency = useCallback(
     (currency: CurrencyCode) => {
       if (!data) return;
@@ -231,6 +360,13 @@ export function useCoinzStore() {
     deleteTrip,
     upsertBudget,
     deleteBudget,
+    addCard,
+    updateCard,
+    deleteCard,
+    payCardBill,
+    addEmi,
+    payNextEmi,
+    deleteEmi,
     setCurrency,
     importJsonData,
     clearAllData,

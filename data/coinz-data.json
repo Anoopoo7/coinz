@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "currency": "INR",
+  "updatedAt": "2026-12-13T19:31:53.809Z",
+  "transactions": [
+    {
+      "type": "expense",
+      "amount": 350,
+      "title": "Groceries",
+      "category": "Groceries",
+      "date": "2026-12-14",
+      "tripId": "trip-weekend-getaway",
+      "cardId": "card-1797190241714-ih9g",
+      "id": "tx-1797190313794-bmi2",
+      "createdAt": "2026-12-13T19:31:53.794Z"
+    },
+    {
+      "id": "tx-1797190301517-2pe4",
+      "type": "expense",
+      "amount": 1000,
+      "title": "SBI Bill Payment",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "cardId": "card-1797190241714-ih9g",
+      "isCardPayment": true,
+      "createdAt": "2026-12-13T19:31:41.517Z"
+    },
+    {
+      "id": "tx-1797190120423-usw8",
+      "type": "expense",
+      "amount": 5000,
+      "title": "Axis Bill Payment",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "cardId": "card-1797190091954-wr50",
+      "isCardPayment": true,
+      "createdAt": "2026-12-13T19:28:40.423Z"
+    },
+    {
+      "id": "tx-1797190105501-gbdy",
+      "type": "expense",
+      "amount": 2000,
+      "title": "Axis Bill Payment",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "cardId": "card-1797190091954-wr50",
+      "isCardPayment": true,
+      "createdAt": "2026-12-13T19:28:25.501Z"
+    },
+    {
+      "id": "tx-1",
+      "type": "income",
+      "amount": 85000,
+      "title": "Monthly Salary",
+      "category": "Salary",
+      "date": "2026-12-01",
+      "note": "Primary salary credit",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-2",
+      "type": "income",
+      "amount": 12500,
+      "title": "UI Consulting",
+      "category": "Freelance",
+      "date": "2026-12-08",
+      "note": "Landing page sprint",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-3",
+      "type": "expense",
+      "amount": 18000,
+      "title": "Apartment Rent",
+      "category": "Rent & Housing",
+      "date": "2026-12-02",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-7",
+      "type": "expense",
+      "amount": 6800,
+      "title": "Homestay Booking",
+      "category": "Travel",
+      "date": "2026-12-09",
+      "tripId": "trip-weekend-getaway",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-9",
+      "type": "expense",
+      "amount": 2150,
+      "title": "Estate Dinner",
+      "category": "Food & Dining",
+      "date": "2026-12-10",
+      "tripId": "trip-weekend-getaway",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-10",
+      "type": "income",
+      "amount": 85000,
+      "title": "Monthly Salary",
+      "category": "Salary",
+      "date": "2026-11-01",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-11",
+      "type": "expense",
+      "amount": 34200,
+      "title": "Last Month Living & Bills",
+      "category": "Bills & Utilities",
+      "date": "2026-11-12",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-12",
+      "type": "income",
+      "amount": 82000,
+      "title": "Monthly Salary",
+      "category": "Salary",
+      "date": "2026-10-01",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    },
+    {
+      "id": "tx-13",
+      "type": "expense",
+      "amount": 29800,
+      "title": "Monthly Expenses",
+      "category": "Rent & Housing",
+      "date": "2026-10-10",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    }
+  ],
+  "trips": [
+    {
+      "id": "trip-weekend-getaway",
+      "name": "Coorg Weekend",
+      "destination": "Coorg, KA",
+      "budget": 18000,
+      "startDate": "2026-12-09",
+      "endDate": "2026-12-11",
+      "status": "active",
+      "notes": "Coffee estate stay, fuel & food",
+      "createdAt": "2026-12-13T19:21:04.852Z"
+    }
+  ],
+  "budgets": [
+    {
+      "id": "b-overall",
+      "category": "Overall Monthly",
+      "monthlyLimit": 45000
+    },
+    {
+      "id": "b-food",
+      "category": "Food & Dining",
+      "monthlyLimit": 9000
+    },
+    {
+      "id": "b-groceries",
+      "category": "Groceries",
+      "monthlyLimit": 6500
+    },
+    {
+      "id": "b-transport",
+      "category": "Transport",
+      "monthlyLimit": 5000
+    },
+    {
+      "id": "b-shopping",
+      "category": "Shopping",
+      "monthlyLimit": 7000
+    }
+  ],
+  "cards": [
+    {
+      "name": "SBI",
+      "last4": "9900",
+      "creditLimit": 60000,
+      "initialUsed": 2000,
+      "billingDay": 15,
+      "dueDay": 5,
+      "id": "card-1797190241714-ih9g",
+      "createdAt": "2026-12-13T19:30:41.714Z"
+    },
+    {
+      "name": "Axis",
+      "creditLimit": 10000,
+      "initialUsed": 0,
+      "billingDay": 15,
+      "dueDay": 5,
+      "id": "card-1797190091954-wr50",
+      "createdAt": "2026-12-13T19:28:11.954Z"
+    }
+  ],
+  "emis": []
+}

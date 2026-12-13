@@ -22,7 +22,11 @@ export async function readCoinzData(): Promise<CoinzData> {
     const content = await fs.readFile(DATA_FILE, "utf8");
     const parsed: unknown = JSON.parse(content);
     if (validateCoinzData(parsed)) {
-      return parsed;
+      return {
+        ...parsed,
+        cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+        emis: Array.isArray(parsed.emis) ? parsed.emis : [],
+      };
     }
   } catch {
     // File missing or unreadable: initialize with starter data
@@ -42,6 +46,8 @@ export async function writeCoinzData(data: CoinzData): Promise<CoinzData> {
     transactions: data.transactions ?? [],
     trips: data.trips ?? [],
     budgets: data.budgets ?? [],
+    cards: data.cards ?? [],
+    emis: data.emis ?? [],
   };
 
   const tmpFile = path.join(DATA_DIR, `coinz-data.${Date.now()}.tmp`);

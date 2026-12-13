@@ -1,7 +1,9 @@
 import {
   CURRENCY_CONFIG,
   type Budget,
+  type CreditCard,
   type CurrencyCode,
+  type EmiPlan,
   type PeriodMode,
   type Transaction,
   type Trip,
@@ -320,6 +322,76 @@ export function computeBudgetStatuses(
       remaining,
       percent,
       overBudget: spent > budget.monthlyLimit,
+    };
+  });
+}
+
+export interface CardStats {
+  card: CreditCard;
+  used: number;
+  available: number;
+  utilizationPercent: number;
+  transactions: Transaction[];
+}
+
+export function computeCardStats(
+  cards: CreditCard[],
+  transactions: Transaction[]
+): CardStats[] {
+  return cards.map((card) => {
+    const cardTxs = transactions
+      .filter((t) => t.cardId === card.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const charges = cardTxs
+      .filter((t) => t.type === "expense" && !t.isCardPayment)
+      .reduce((acc, t) => acc + t.amount, 0);
+
+    const payments = cardTxs
+      .filter((t) => t.isCardPayment)
+      .reduce((acc, t) => acc + t.amount, 0);
+
+    const used = Math.max(0, (card.initialUsed ?? 0) + charges - payments);
+    const available = card.creditLimit - used;
+    const utilizationPercent =
+      card.creditLimit > 0 ? Math.round((used / card.creditLimit) * 100) : 0;
+
+    return {
+      card,
+      used,
+      available,
+      utilizationPercent,
+      transactions: cardTxs,
+    };
+  });
+}
+
+export interface EmiStats {
+  emi: EmiPlan;
+  paidAmount: number;
+  remainingMonths: number;
+  remainingAmount: number;
+  progressPercent: number;
+  isCompleted: boolean;
+}
+
+export function computeEmiStats(emis: EmiPlan[]): EmiStats[] {
+  return emis.map((emi) => {
+    const remainingMonths = Math.max(0, emi.totalMonths - emi.paidMonths);
+    const paidAmount = emi.paidMonths * emi.monthlyAmount;
+    const remainingAmount = remainingMonths * emi.monthlyAmount;
+    const progressPercent =
+      emi.totalMonths > 0
+        ? Math.min(100, Math.round((emi.paidMonths / emi.totalMonths) * 100))
+        : 0;
+
+    return {
+      emi,
+      paidAmount,
+      remainingMonths,
+      remainingAmount,
+      progressPercent,
+      isCompleted: remainingMonths === 0,
     };
   });
 }

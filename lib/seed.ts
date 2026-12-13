@@ -31,17 +31,45 @@ export function createEmptyData(currency: CoinzData["currency"] = "INR"): CoinzD
     transactions: [],
     trips: [],
     budgets: [],
+    cards: [],
+    emis: [],
   };
 }
 
 export function createStarterData(): CoinzData {
   const nowIso = new Date().toISOString();
   const tripId = "trip-weekend-getaway";
+  const cardId = "card-primary";
 
   return {
     version: 1,
     currency: "INR",
     updatedAt: nowIso,
+    cards: [
+      {
+        id: cardId,
+        name: "HDFC Regalia",
+        last4: "4821",
+        creditLimit: 150000,
+        billingDay: 15,
+        dueDay: 5,
+        initialUsed: 14500,
+        createdAt: nowIso,
+      },
+    ],
+    emis: [
+      {
+        id: "emi-laptop",
+        title: "MacBook Pro EMI",
+        cardId,
+        totalAmount: 96000,
+        monthlyAmount: 8000,
+        totalMonths: 12,
+        paidMonths: 4,
+        startDate: monthDayKey(4, 5),
+        createdAt: nowIso,
+      },
+    ],
     trips: [
       {
         id: tripId,

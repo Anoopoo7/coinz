@@ -6,6 +6,7 @@ import {
   CURRENCY_CONFIG,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
+  type CreditCard,
   type CurrencyCode,
   type Transaction,
   type TransactionType,
@@ -18,7 +19,9 @@ interface QuickAddSheetProps {
   onAdd: (tx: Omit<Transaction, "id" | "createdAt">) => void;
   currency: CurrencyCode;
   trips: Trip[];
+  cards: CreditCard[];
   defaultTripId?: string;
+  defaultCardId?: string;
 }
 
 export function QuickAddSheet({
@@ -27,11 +30,11 @@ export function QuickAddSheet({
   onAdd,
   currency,
   trips,
+  cards,
   defaultTripId,
+  defaultCardId,
 }: QuickAddSheetProps) {
-  const [type, setType] = useState<TransactionType>(
-    defaultTripId ? "expense" : "expense"
-  );
+  const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>(
@@ -39,6 +42,7 @@ export function QuickAddSheet({
   );
   const [date, setDate] = useState(() => getTodayKey());
   const [tripId, setTripId] = useState<string>(defaultTripId ?? "");
+  const [cardId, setCardId] = useState<string>(defaultCardId ?? "");
   const [note, setNote] = useState("");
 
   if (!open) return null;
@@ -51,7 +55,10 @@ export function QuickAddSheet({
   function handleTypeSwitch(next: TransactionType) {
     setType(next);
     setCategory(next === "income" ? "Salary" : "Food & Dining");
-    if (next === "income") setTripId("");
+    if (next === "income") {
+      setTripId("");
+      setCardId("");
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -66,6 +73,7 @@ export function QuickAddSheet({
       category,
       date: date || getTodayKey(),
       tripId: type === "expense" && tripId ? tripId : undefined,
+      cardId: type === "expense" && cardId ? cardId : undefined,
       note: note.trim() || undefined,
     });
 
@@ -188,6 +196,28 @@ export function QuickAddSheet({
               })}
             </div>
           </div>
+
+          {/* Optional Credit Card */}
+          {type === "expense" && cards.length > 0 && (
+            <div>
+              <p className="text-[11px] font-medium text-[#6B7280] uppercase tracking-wider mb-1.5">
+                Paid Via
+              </p>
+              <select
+                value={cardId}
+                onChange={(e) => setCardId(e.target.value)}
+                className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#111214]"
+              >
+                <option value="">Bank / Cash / UPI</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.last4 ? ` •••• ${c.last4}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Optional Trip Tag */}
           {type === "expense" && activeTrips.length > 0 && (

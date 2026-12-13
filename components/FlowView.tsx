@@ -8,11 +8,12 @@ import {
   shiftPeriodKey,
   summarizeFlow,
 } from "@/lib/calculations";
-import type { CurrencyCode, PeriodMode, Transaction, Trip } from "@/lib/types";
+import type { CreditCard, CurrencyCode, PeriodMode, Transaction, Trip } from "@/lib/types";
 
 interface FlowViewProps {
   transactions: Transaction[];
   trips: Trip[];
+  cards: CreditCard[];
   currency: CurrencyCode;
   period: PeriodMode;
   anchorDate: string;
@@ -24,6 +25,7 @@ interface FlowViewProps {
 export function FlowView({
   transactions,
   trips,
+  cards,
   currency,
   period,
   anchorDate,
@@ -47,6 +49,7 @@ export function FlowView({
   });
 
   const tripMap = new Map(trips.map((t) => [t.id, t.name]));
+  const cardMap = new Map(cards.map((c) => [c.id, c.name]));
 
   return (
     <div className="space-y-4">
@@ -183,6 +186,7 @@ export function FlowView({
         ) : (
           visibleTxs.map((tx) => {
             const tripName = tx.tripId ? tripMap.get(tx.tripId) : undefined;
+            const cardName = tx.cardId ? cardMap.get(tx.cardId) : undefined;
             const isConfirm = confirmId === tx.id;
 
             return (
@@ -191,13 +195,18 @@ export function FlowView({
                 className="bg-white rounded-2xl border border-[#E5E5E0] px-4 py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <p className="text-sm font-medium text-[#111214] truncate">
                       {tx.title}
                     </p>
                     {tripName && (
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] shrink-0">
                         {tripName}
+                      </span>
+                    )}
+                    {cardName && (
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151] shrink-0">
+                        {cardName}
                       </span>
                     )}
                   </div>

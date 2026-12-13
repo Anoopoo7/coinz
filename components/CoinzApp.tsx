@@ -6,12 +6,13 @@ import type { PeriodMode } from "@/lib/types";
 import { useCoinzStore } from "@/lib/useCoinzStore";
 import { AnalyticsView } from "./AnalyticsView";
 import { BudgetsView } from "./BudgetsView";
+import { CardsView } from "./CardsView";
 import { DataView } from "./DataView";
 import { FlowView } from "./FlowView";
 import { QuickAddSheet } from "./QuickAddSheet";
 import { TripsView } from "./TripsView";
 
-type TabId = "flow" | "charts" | "trips" | "budgets" | "data";
+type TabId = "flow" | "charts" | "cards" | "trips" | "budgets" | "data";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,6 +30,13 @@ export function CoinzApp() {
     deleteTrip,
     upsertBudget,
     deleteBudget,
+    addCard,
+    updateCard,
+    deleteCard,
+    payCardBill,
+    addEmi,
+    payNextEmi,
+    deleteEmi,
     setCurrency,
     importJsonData,
     clearAllData,
@@ -40,6 +48,9 @@ export function CoinzApp() {
   const [anchorDate, setAnchorDate] = useState<string | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [defaultTripId, setDefaultTripId] = useState<string | undefined>(
+    undefined
+  );
+  const [defaultCardId, setDefaultCardId] = useState<string | undefined>(
     undefined
   );
   const [installPrompt, setInstallPrompt] =
@@ -70,8 +81,9 @@ export function CoinzApp() {
     setInstallPrompt(null);
   }
 
-  function openQuickAdd(tripId?: string) {
-    setDefaultTripId(tripId);
+  function openQuickAdd(opts?: { tripId?: string; cardId?: string }) {
+    setDefaultTripId(opts?.tripId);
+    setDefaultCardId(opts?.cardId);
     setQuickAddOpen(true);
   }
 
@@ -124,6 +136,7 @@ export function CoinzApp() {
               <FlowView
                 transactions={data.transactions}
                 trips={data.trips}
+                cards={data.cards ?? []}
                 currency={data.currency}
                 period={period}
                 anchorDate={effectiveAnchor}
@@ -142,6 +155,22 @@ export function CoinzApp() {
                 onAnchorChange={setAnchorDate}
               />
             )}
+            {tab === "cards" && (
+              <CardsView
+                cards={data.cards ?? []}
+                emis={data.emis ?? []}
+                transactions={data.transactions}
+                currency={data.currency}
+                onAddCard={addCard}
+                onUpdateCard={updateCard}
+                onDeleteCard={deleteCard}
+                onPayCardBill={payCardBill}
+                onLogCardSpend={(cardId) => openQuickAdd({ cardId })}
+                onAddEmi={addEmi}
+                onPayNextEmi={payNextEmi}
+                onDeleteEmi={deleteEmi}
+              />
+            )}
             {tab === "trips" && (
               <TripsView
                 trips={data.trips}
@@ -150,7 +179,7 @@ export function CoinzApp() {
                 onAddTrip={addTrip}
                 onToggleTripStatus={toggleTripStatus}
                 onDeleteTrip={deleteTrip}
-                onLogTripExpense={(tripId) => openQuickAdd(tripId)}
+                onLogTripExpense={(tripId) => openQuickAdd({ tripId })}
               />
             )}
             {tab === "budgets" && (
@@ -226,6 +255,16 @@ export function CoinzApp() {
                 ),
               },
               {
+                id: "cards",
+                label: "Cards",
+                icon: (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect width="20" height="14" x="2" y="5" rx="2" />
+                    <line x1="2" x2="22" y1="10" y2="10" />
+                  </svg>
+                ),
+              },
+              {
                 id: "trips",
                 label: "Trips",
                 icon: (
@@ -241,18 +280,6 @@ export function CoinzApp() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="9" />
                     <path d="M12 7v5l3 2" />
-                  </svg>
-                ),
-              },
-              {
-                id: "data",
-                label: "JSON",
-                icon: (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <path d="M14 2v6h6" />
-                    <path d="M12 18v-6" />
-                    <path d="m9 15 3 3 3-3" />
                   </svg>
                 ),
               },
@@ -279,13 +306,15 @@ export function CoinzApp() {
       {/* Quick Add Bottom Sheet */}
       {data && (
         <QuickAddSheet
-          key={`${quickAddOpen}-${defaultTripId ?? "none"}`}
+          key={`${quickAddOpen}-${defaultTripId ?? "none"}-${defaultCardId ?? "none"}`}
           open={quickAddOpen}
           onClose={() => setQuickAddOpen(false)}
           onAdd={addTransaction}
           currency={data.currency}
           trips={data.trips}
+          cards={data.cards ?? []}
           defaultTripId={defaultTripId}
+          defaultCardId={defaultCardId}
         />
       )}
     </div>

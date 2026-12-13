@@ -47,7 +47,33 @@ export interface Transaction {
   category: string;
   date: string; // YYYY-MM-DD
   tripId?: string;
+  cardId?: string;
+  isCardPayment?: boolean;
+  emiId?: string;
   note?: string;
+  createdAt: string;
+}
+
+export interface CreditCard {
+  id: string;
+  name: string;
+  last4?: string;
+  creditLimit: number;
+  billingDay: number;
+  dueDay: number;
+  initialUsed?: number;
+  createdAt: string;
+}
+
+export interface EmiPlan {
+  id: string;
+  title: string;
+  cardId?: string;
+  totalAmount: number;
+  monthlyAmount: number;
+  totalMonths: number;
+  paidMonths: number;
+  startDate: string; // YYYY-MM-DD
   createdAt: string;
 }
 
@@ -76,4 +102,6 @@ export interface CoinzData {
   transactions: Transaction[];
   trips: Trip[];
   budgets: Budget[];
+  cards: CreditCard[];
+  emis: EmiPlan[];
 }
