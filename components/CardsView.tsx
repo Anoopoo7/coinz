@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  computeAccountStats,
   computeCardStats,
   computeEmiStats,
   formatMoney,
@@ -44,7 +45,7 @@ export function CardsView({
   const [section, setSection] = useState<"cards" | "emis">("cards");
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
-  const [payAccountId, setPayAccountId] = useState<string>(accounts[0]?.id ?? "");
+  const [payAccountId, setPayAccountId] = useState<string>("");
   const [generatingCardId, setGeneratingCardId] = useState<string | null>(null);
   const [genBillAmount, setGenBillAmount] = useState("");
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export function CardsView({
   const [emiMonths, setEmiMonths] = useState("6");
   const [emiMonthly, setEmiMonthly] = useState("");
 
+  const { accountStats } = computeAccountStats(accounts, transactions);
   const { cardStats, sharedPools, totalLimit, totalUsed } = computeCardStats(
     cards,
     transactions,
@@ -263,6 +265,9 @@ export function CardsView({
                             onClick={() => {
                               setGeneratingCardId(null);
                               setPayingCardId(isPaying ? null : card.id);
+                              setPayAccountId(
+                                accounts.length === 1 ? accounts[0].id : ""
+                              );
                               const defaultPay =
                                 billRemaining !== null && billRemaining > 0
                                   ? billRemaining
@@ -396,15 +401,21 @@ export function CardsView({
                         >
                           {accounts.length > 0 && (
                             <select
+                              required={accounts.length > 1}
                               value={payAccountId}
                               onChange={(e) => setPayAccountId(e.target.value)}
                               className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-xs outline-none focus:border-[#111214]"
                             >
-                              <option value="">Pay from Cash / Unassigned</option>
-                              {accounts.map((a) => (
-                                <option key={a.id} value={a.id}>
-                                  From {a.name}
-                                  {a.last4 ? ` •••• ${a.last4}` : ""}
+                              <option value="">
+                                {accounts.length > 1
+                                  ? "Select account to pay from..."
+                                  : "Pay from Cash / Unassigned"}
+                              </option>
+                              {accountStats.map(({ account, balance }) => (
+                                <option key={account.id} value={account.id}>
+                                  {account.name}
+                                  {account.last4 ? ` •••• ${account.last4}` : ""} (
+                                  {formatMoney(balance, currency)})
                                 </option>
                               ))}
                             </select>

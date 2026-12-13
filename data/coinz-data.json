@@ -1,8 +1,30 @@
 {
   "version": 1,
   "currency": "INR",
-  "updatedAt": "2026-12-13T20:28:05.913Z",
+  "updatedAt": "2026-12-13T20:33:22.963Z",
   "transactions": [
+    {
+      "type": "income",
+      "amount": 700,
+      "title": "temp",
+      "category": "Business",
+      "date": "2026-12-14",
+      "accountId": "acc-1797193674842-uk6l",
+      "id": "tx-1797194002946-ngxc",
+      "createdAt": "2026-12-13T20:33:22.946Z"
+    },
+    {
+      "id": "tx-1797193950308-aiky",
+      "type": "expense",
+      "amount": 10,
+      "title": "HDFC Regalia Bill Payment",
+      "category": "Bills & Utilities",
+      "date": "2026-12-14",
+      "accountId": "acc-1797193674842-uk6l",
+      "cardId": "card-primary",
+      "isCardPayment": true,
+      "createdAt": "2026-12-13T20:32:30.308Z"
+    },
     {
       "id": "tx-1797193685898-b94r",
       "type": "expense",
@@ -241,7 +263,7 @@
       "createdAt": "2026-12-13T20:15:32.759Z",
       "currentBill": {
         "amount": 1696.67,
-        "paidAmount": 1816.67,
+        "paidAmount": 1826.67,
         "generatedDate": "2026-12-14",
         "monthKey": "2026-12"
       }
