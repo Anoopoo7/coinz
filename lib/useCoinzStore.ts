@@ -15,41 +15,43 @@ import type {
   Trip,
 } from "./types";
 
+const LOCAL_CACHE_KEY = "coinz_data_cache_v1";
+
 export type SyncState = "loading" | "synced" | "saving" | "offline";
 
 export function useCoinzStore() {
   const [data, setData] = useState<CoinzData | null>(null);
   const [syncState, setSyncState] = useState<SyncState>("loading");
 
-  const refreshFromExcel = useCallback(async () => {
-    try {
-      const res = await fetch("/api/data", { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to load");
-      const serverData = (await res.json()) as CoinzData;
-      setData(serverData);
-      setSyncState("synced");
-      return { ok: true };
-    } catch {
-      setSyncState("offline");
-      return { ok: false, error: "Could not read data/coinz-data.xlsx" };
-    }
-  }, []);
-
   useEffect(() => {
     let active = true;
+
     async function load() {
+      // Load cached copy immediately if available for instant PWA render
+      try {
+        const cached = localStorage.getItem(LOCAL_CACHE_KEY);
+        if (cached && active) {
+          setData(JSON.parse(cached) as CoinzData);
+        }
+      } catch {
+        // ignore cache parse errors
+      }
+
       try {
         const res = await fetch("/api/data", { cache: "no-store" });
         if (!res.ok) throw new Error("Failed to load");
         const serverData = (await res.json()) as CoinzData;
         if (!active) return;
         setData(serverData);
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(serverData));
         setSyncState("synced");
       } catch {
         if (!active) return;
+        setData((prev) => prev ?? createStarterData());
         setSyncState("offline");
       }
     }
+
     load();
     return () => {
       active = false;
@@ -66,6 +68,12 @@ export function useCoinzStore() {
       updatedAt: new Date().toISOString(),
     };
     setData(stamped);
+    try {
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(stamped));
+    } catch {
+      // ignore quota errors
+    }
+
     setSyncState("saving");
     try {
       const res = await fetch("/api/data", {
@@ -76,6 +84,7 @@ export function useCoinzStore() {
       if (!res.ok) throw new Error("Save failed");
       const saved = (await res.json()) as CoinzData;
       setData(saved);
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(saved));
       setSyncState("synced");
     } catch {
       setSyncState("offline");
@@ -534,28 +543,25 @@ export function useCoinzStore() {
     [data, persist]
   );
 
-  const importExcelFile = useCallback(
-    async (file: File): Promise<{ ok: boolean; error?: string }> => {
+  const importJsonData = useCallback(
+    async (rawJson: string): Promise<{ ok: boolean; error?: string }> => {
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/excel", {
-          method: "POST",
-          body: formData,
-        });
-        if (!res.ok) {
-          const err = (await res.json().catch(() => ({}))) as { error?: string };
-          return { ok: false, error: err.error ?? "Failed to import Excel file" };
+        const parsed = JSON.parse(rawJson) as CoinzData;
+        if (
+          !parsed ||
+          !Array.isArray(parsed.transactions) ||
+          !Array.isArray(parsed.trips) ||
+          !Array.isArray(parsed.budgets)
+        ) {
+          return { ok: false, error: "Invalid Coinz JSON format." };
         }
-        const saved = (await res.json()) as CoinzData;
-        setData(saved);
-        setSyncState("synced");
+        await persist(parsed);
         return { ok: true };
       } catch {
-        return { ok: false, error: "Could not upload .xlsx file" };
+        return { ok: false, error: "Could not parse JSON file." };
       }
     },
-    []
+    [persist]
   );
 
   const clearAllData = useCallback(() => {
@@ -570,7 +576,6 @@ export function useCoinzStore() {
   return {
     data,
     syncState,
-    refreshFromExcel,
     addTransaction,
     deleteTransaction,
     addTrip,
@@ -596,7 +601,7 @@ export function useCoinzStore() {
     deleteFixedExpense,
     payFixedExpense,
     setCurrency,
-    importExcelFile,
+    importJsonData,
     clearAllData,
     loadSampleData,
   };

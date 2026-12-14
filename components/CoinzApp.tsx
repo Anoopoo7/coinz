@@ -22,7 +22,6 @@ export function CoinzApp() {
   const {
     data,
     syncState,
-    refreshFromExcel,
     addTransaction,
     deleteTransaction,
     upsertBudget,
@@ -44,7 +43,7 @@ export function CoinzApp() {
     deleteFixedExpense,
     payFixedExpense,
     setCurrency,
-    importExcelFile,
+    importJsonData,
     clearAllData,
     loadSampleData,
   } = useCoinzStore();
@@ -191,8 +190,7 @@ export function CoinzApp() {
                 canInstallPwa={Boolean(installPrompt)}
                 onInstallPwa={handleInstallPwa}
                 onCurrencyChange={setCurrency}
-                onPullExcel={refreshFromExcel}
-                onImportExcel={importExcelFile}
+                onImportJson={importJsonData}
                 onClearAll={clearAllData}
                 onLoadSample={loadSampleData}
                 onAddAccount={addAccount}
