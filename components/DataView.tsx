@@ -25,7 +25,8 @@ interface DataViewProps {
   canInstallPwa: boolean;
   onInstallPwa: () => void;
   onCurrencyChange: (c: CurrencyCode) => void;
-  onImportJson: (raw: string) => Promise<{ ok: boolean; error?: string }>;
+  onPullExcel: () => Promise<{ ok: boolean; error?: string }>;
+  onImportExcel: (file: File) => Promise<{ ok: boolean; error?: string }>;
   onClearAll: () => void;
   onLoadSample: () => void;
   onAddAccount: (acc: Omit<BankAccount, "id" | "createdAt">) => void;
@@ -41,7 +42,7 @@ interface DataViewProps {
   onUpdateFixed: (id: string, item: Omit<FixedExpense, "id" | "createdAt">) => void;
   onDeleteFixed: (id: string) => void;
   onPayFixed: (item: FixedExpense) => void;
-  initialView?: "menu" | "accounts" | "cards" | "fixed" | "json";
+  initialView?: "menu" | "accounts" | "cards" | "fixed" | "excel";
 }
 
 export function DataView({
@@ -50,7 +51,8 @@ export function DataView({
   canInstallPwa,
   onInstallPwa,
   onCurrencyChange,
-  onImportJson,
+  onPullExcel,
+  onImportExcel,
   onClearAll,
   onLoadSample,
   onAddAccount,
@@ -69,12 +71,11 @@ export function DataView({
   initialView = "menu",
 }: DataViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<"menu" | "accounts" | "cards" | "fixed" | "json">(
-    initialView
-  );
+  const [view, setView] = useState<
+    "menu" | "accounts" | "cards" | "fixed" | "excel"
+  >(initialView);
   const [manageTab, setManageTab] = useState<"cards" | "emis">("cards");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [showRaw, setShowRaw] = useState(false);
 
   // Bank Account add/edit state
   const [showAccForm, setShowAccForm] = useState(false);
@@ -123,9 +124,6 @@ export function DataView({
     )
   );
   const cardNameMap = new Map(cards.map((c) => [c.id, c.name]));
-
-  const jsonString = JSON.stringify(data, null, 2);
-  const fileName = `coinz-data-${getTodayKey()}.json`;
 
   function resetAccForm() {
     setEditingAccId(null);
@@ -263,42 +261,23 @@ export function DataView({
     resetEmiForm();
   }
 
-  function handleDownload() {
-    const blob = new Blob([jsonString], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-    setStatusMsg(`Downloaded ${fileName}`);
-  }
-
-  async function handleShare() {
-    const file = new File([jsonString], fileName, { type: "application/json" });
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: "Coinz Money Flow JSON",
-          text: "My Coinz money flow backup JSON",
-          files: [file],
-        });
-        setStatusMsg("Shared JSON file");
-        return;
-      } catch {
-        // Fallback to download
-      }
-    }
-    handleDownload();
+  async function handlePullNow() {
+    const res = await onPullExcel();
+    setStatusMsg(
+      res.ok
+        ? "Pulled latest rows from data/coinz-data.xlsx"
+        : res.error ?? "Pull failed"
+    );
   }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const res = await onImportJson(text);
+    const res = await onImportExcel(file);
     setStatusMsg(
-      res.ok ? "Imported JSON & synced to disk" : res.error ?? "Import failed"
+      res.ok
+        ? "Imported .xlsx into data/coinz-data.xlsx"
+        : res.error ?? "Import failed"
     );
     e.target.value = "";
   }
@@ -309,7 +288,7 @@ export function DataView({
         <div>
           <h2 className="text-base font-semibold text-[#111214]">Profile</h2>
           <p className="text-xs text-[#6B7280]">
-            Manage cards, EMI plans &amp; portable JSON
+            Manage accounts, cards, fixed expenses &amp; Excel DB
           </p>
         </div>
 
@@ -401,22 +380,23 @@ export function DataView({
 
           <button
             type="button"
-            onClick={() => setView("json")}
+            onClick={() => setView("excel")}
             className="w-full px-4 py-4 flex items-center justify-between text-left active:bg-[#F9F9F7]"
           >
             <div className="flex items-center gap-3">
               <span className="w-9 h-9 rounded-xl bg-[#F6F6F3] flex items-center justify-center text-[#111214]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <path d="M14 2v6h6" />
+                  <rect width="18" height="18" x="3" y="3" rx="2" />
+                  <path d="M3 9h18" />
+                  <path d="M9 21V9" />
                 </svg>
               </span>
               <div>
                 <p className="text-sm font-semibold text-[#111214]">
-                  JSON Backup &amp; Settings
+                  Excel Database &amp; Settings
                 </p>
                 <p className="text-xs text-[#6B7280]">
-                  {data.currency} · Send, export, import &amp; PWA
+                  {data.currency} · data/coinz-data.xlsx · Pull &amp; export
                 </p>
               </div>
             </div>
@@ -429,14 +409,14 @@ export function DataView({
         {/* Sync Status Card */}
         <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-[#6B7280]">JSON File Sync</p>
+            <p className="text-xs font-medium text-[#6B7280]">Excel Database</p>
             <p className="text-sm font-semibold text-[#111214] mt-0.5">
               {syncState === "synced"
-                ? "Saved to data/coinz-data.json"
+                ? "Synced to data/coinz-data.xlsx"
                 : syncState === "saving"
-                ? "Writing JSON..."
+                ? "Writing Excel sheet..."
                 : syncState === "offline"
-                ? "Offline (cached locally)"
+                ? "Server unreachable"
                 : "Loading..."}
             </p>
           </div>
@@ -445,7 +425,7 @@ export function DataView({
               syncState === "synced"
                 ? "bg-[#0D9488]"
                 : syncState === "offline"
-                ? "bg-[#D97706]"
+                ? "bg-[#E11D48]"
                 : "bg-[#9CA3AF]"
             }`}
           />
@@ -1042,38 +1022,39 @@ export function DataView({
         </button>
         <div>
           <h2 className="text-base font-semibold text-[#111214]">
-            JSON Backup &amp; Settings
+            Excel Database &amp; Settings
           </h2>
-          <p className="text-xs text-[#6B7280]">Profile &gt; JSON &amp; Settings</p>
+          <p className="text-xs text-[#6B7280]">
+            Stored in <code className="font-mono">data/coinz-data.xlsx</code>
+          </p>
         </div>
       </div>
 
-      {/* Send / Export / Import JSON */}
+      {/* Pull / Download / Import Excel */}
       <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 space-y-3">
         <p className="text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-          Send &amp; Track JSON
+          Excel Workbook (.xlsx)
         </p>
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={handleShare}
+            onClick={handlePullNow}
             className="py-2.5 px-3 rounded-xl bg-[#111214] text-white text-xs font-semibold"
           >
-            Send / Share JSON
+            Pull from Excel
           </button>
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="py-2.5 px-3 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold"
+          <a
+            href="/api/excel"
+            className="py-2.5 px-3 rounded-xl bg-[#F6F6F3] text-[#111214] text-xs font-semibold text-center"
           >
-            Download .json
-          </button>
+            Download .xlsx
+          </a>
         </div>
 
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,application/json"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={handleFileSelect}
           className="hidden"
         />
@@ -1082,7 +1063,7 @@ export function DataView({
           onClick={() => fileInputRef.current?.click()}
           className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#D1D5DB] text-xs font-semibold text-[#4B5563]"
         >
-          Import / Restore from .json file
+          Import / Replace from .xlsx file
         </button>
 
         {statusMsg && (
@@ -1134,40 +1115,27 @@ export function DataView({
         )}
       </div>
 
-      {/* Raw JSON & Reset */}
-      <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 space-y-3">
-        <div className="flex items-center justify-between text-xs">
+      {/* Reset / Sample */}
+      <div className="bg-white rounded-2xl border border-[#E5E5E0] p-4 flex items-center justify-between text-xs">
+        <span className="text-[#6B7280] tabular-nums">
+          {data.transactions.length} transactions in Excel
+        </span>
+        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setShowRaw(!showRaw)}
-            className="font-semibold text-[#111214]"
+            onClick={onLoadSample}
+            className="text-[#6B7280]"
           >
-            {showRaw ? "Hide" : "Inspect"} Raw JSON ({data.transactions.length}{" "}
-            entries)
+            Load Sample
           </button>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onLoadSample}
-              className="text-[#6B7280]"
-            >
-              Load Sample
-            </button>
-            <button
-              type="button"
-              onClick={onClearAll}
-              className="text-[#E11D48] font-medium"
-            >
-              Clear All
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClearAll}
+            className="text-[#E11D48] font-medium"
+          >
+            Clear All
+          </button>
         </div>
-
-        {showRaw && (
-          <pre className="max-h-56 overflow-auto rounded-xl bg-[#111214] text-[#E5E7EB] p-3 text-[11px] font-mono leading-relaxed">
-            {jsonString}
-          </pre>
-        )}
       </div>
     </div>
   );
